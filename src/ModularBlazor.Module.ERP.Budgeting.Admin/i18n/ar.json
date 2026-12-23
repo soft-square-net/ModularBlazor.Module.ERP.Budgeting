@@ -1,0 +1,15 @@
+{
+  "Budgeting": "الموازنات",
+  "Dashboard": "لوحة المتابعة",
+  "Company": "الشركة",
+  "Currency": "العملة",
+  "Generated at": "وقت الإنشاء",
+  "No budgeting yet": "لا توجد موازنات بعد",
+  "Budgets and their comparison with what Finance posted arrive in the next slices. Nothing is recorded here yet.": "الموازنات ومقارنتها بما رحّلته المالية تصل في الشرائح القادمة. لا يُسجَّل أي شيء هنا بعد.",
+  "400: no tenant. Budgeting belongs to a tenant: sign in to one (your organisation) to use it.": "400: لا توجد جهة مستأجرة. سجّل الدخول إلى جهتك لاستخدام هذه الصفحة.",
+  "401: the gateway did not accept the access token. Sign in again.": "401: لم تقبل البوابة رمز الدخول. سجّل الدخول من جديد.",
+  "your account lacks the permission for this (erp-budgeting.* in this tenant).": "حسابك لا يملك الصلاحية لهذا (erp-budgeting.* في هذه الجهة).",
+  "not found.": "غير موجود.",
+  "someone changed it meanwhile. Reload and try again.": "غيّره شخص آخر في هذه الأثناء. أعد التحميل وحاول من جديد.",
+  "The gateway is not reachable ({0}).": "تعذّر الوصول إلى البوابة ({0})."
+}

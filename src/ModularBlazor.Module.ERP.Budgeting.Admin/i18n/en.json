@@ -1,0 +1,15 @@
+{
+  "Budgeting": "Budgeting",
+  "Dashboard": "Dashboard",
+  "Company": "Company",
+  "Currency": "Currency",
+  "Generated at": "Generated at",
+  "No budgeting yet": "No budgeting yet",
+  "Budgets and their comparison with what Finance posted arrive in the next slices. Nothing is recorded here yet.": "Budgets and their comparison with what Finance posted arrive in the next slices. Nothing is recorded here yet.",
+  "400: no tenant. Budgeting belongs to a tenant: sign in to one (your organisation) to use it.": "400: no tenant. Budgeting belongs to a tenant: sign in to one (your organisation) to use it.",
+  "401: the gateway did not accept the access token. Sign in again.": "401: the gateway did not accept the access token. Sign in again.",
+  "your account lacks the permission for this (erp-budgeting.* in this tenant).": "your account lacks the permission for this (erp-budgeting.* in this tenant).",
+  "not found.": "not found.",
+  "someone changed it meanwhile. Reload and try again.": "someone changed it meanwhile. Reload and try again.",
+  "The gateway is not reachable ({0}).": "The gateway is not reachable ({0})."
+}
