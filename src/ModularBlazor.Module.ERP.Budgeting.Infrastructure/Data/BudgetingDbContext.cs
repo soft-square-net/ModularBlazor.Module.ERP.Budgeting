@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Data;
 using ModularBlazor.Module.ERP.Budgeting.Core.AccountAggregate;
+using ModularBlazor.Module.ERP.Budgeting.Core.BudgetAggregate;
 using ModularBlazor.Module.ERP.Budgeting.Core.CompanyAggregate;
 
 namespace ModularBlazor.Module.ERP.Budgeting.Infrastructure.Data;
@@ -21,6 +22,7 @@ public sealed class BudgetingDbContext(DbContextOptions<BudgetingDbContext> opti
 
     public DbSet<CompanyCopy> Companies => Set<CompanyCopy>();
     public DbSet<AccountCopy> Accounts => Set<AccountCopy>();
+    public DbSet<Budget> Budgets => Set<Budget>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

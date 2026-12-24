@@ -1,0 +1,426 @@
+@page "/erp-budgeting/budgets"
+@inherits BudgetingPageBase
+@using System.Globalization
+@using System.Net.Http.Json
+
+@* Budgets of a company: a MudTail data table of the budgets, a card for the chosen one with its grid (an account per row, twelve months across) and the moves (submit, approve, reject, reopen, copy), and a form to write or change a draft. The grid and the forms use plain markup: MudTail has no editable grid or form components yet. *@
+
+<PageHeader Title="@L["Budgets"]" />
+
+<div class="mud-container rp-page">
+  <header class="rp-header">
+    <label class="rp-field">@L["Company"]
+      <select id="rp-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+        @foreach (var c in _companies)
+        {
+          <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+        }
+      </select>
+    </label>
+    <form class="rp-toolbar" id="rp-filter" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+      <label class="rp-field">@L["Year"]<input id="rp-f-year" type="number" min="2000" max="2100" class="mud-input-slot" dir="ltr" @bind="_yearFilter" /></label>
+      <label class="rp-field">@L["Status"]
+        <select id="rp-f-status" class="mud-input-slot" @bind="_status">
+          <option value="">@L["All"]</option>
+          @foreach (var s in Statuses)
+          {
+            <option value="@s">@StatusText(s)</option>
+          }
+        </select>
+      </label>
+      <button type="submit" id="rp-f-go" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@(Busy || _company.Length == 0)">@L["Search"]</button>
+      <button type="button" id="rp-new" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="NewBudgetAsync" disabled="@(Busy || _company.Length == 0)">@L["New budget"]</button>
+    </form>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 rp-error" role="alert">@Error</p>
+  }
+
+  <section class="mud-paper mud-elevation-2 rp-card" id="rp-budgets-card">
+    <MudTailDataTable @ref="_table" Columns="Columns" OnRowClick="OpenAsync" EmptyText="@L["No budgets."]" />
+    <div class="rp-toolbar"><span class="rp-muted" id="rp-count">@L["{0} budgets", _count]</span></div>
+  </section>
+
+  @if (_budget is { } budget && _form is null)
+  {
+    <section class="mud-paper mud-elevation-2 rp-card" id="rp-budget-card">
+      <h2 class="mud-typography mud-typography-h6">@budget.Year - @budget.Name - <span id="rp-budget-status">@StatusText(budget.Status)</span></h2>
+      <dl class="rp-facts">
+        <div><dt>@L["Total"]</dt><dd><bdi dir="ltr" id="rp-budget-total">@Money(budget.Total) @budget.Currency</bdi></dd></div>
+        <div><dt>@L["Written by"]</dt><dd>@(budget.CreatedBy ?? "-")</dd></div>
+        @if (budget.CopiedFrom is { } from) { <div><dt>@L["Copied from"]</dt><dd id="rp-budget-from">@from</dd></div> }
+        @if (budget.SubmittedBy is { } submitter) { <div><dt>@L["Submitted by"]</dt><dd>@submitter</dd></div> }
+        @if (budget.DecidedBy is { } decider) { <div><dt>@(budget.Status == "rejected" ? L["Rejected by"] : L["Approved by"])</dt><dd>@decider</dd></div> }
+        @if (budget.RejectedReason is { } why) { <div><dt>@L["Reason"]</dt><dd id="rp-budget-reason">@why</dd></div> }
+      </dl>
+      @if (budget.Rows.Count > 0)
+      {
+        <div class="rp-scroll">
+          <table class="rp-table rp-grid" id="rp-budget-rows">
+            <thead>
+              <tr>
+                <th>@L["Account"]</th>
+                @for (var m = 1; m <= 12; m++) { <th class="rp-num">@MonthName(m)</th> }
+                <th class="rp-num">@L["Total"]</th>
+              </tr>
+            </thead>
+            <tbody>
+              @foreach (var row in budget.Rows)
+              {
+                var months = row.Months.ToArray();
+                <tr>
+                  <td>@($"{row.AccountCode} - {Name(row.NameEn, row.NameAr)}")</td>
+                  @foreach (var amount in months) { <td class="rp-num"><bdi dir="ltr">@Money(amount)</bdi></td> }
+                  <td class="rp-num"><bdi dir="ltr">@Money(row.Total)</bdi></td>
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr>
+                <td>@L["Total"]</td>
+                @foreach (var amount in budget.MonthTotals) { <td class="rp-num"><bdi dir="ltr">@Money(amount)</bdi></td> }
+                <td class="rp-num"><bdi dir="ltr" id="rp-grid-total">@Money(budget.Total)</bdi></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      }
+      <div class="rp-row-actions">
+        @if (budget.Status == "draft")
+        {
+          <button type="button" id="rp-edit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="EditBudget" disabled="@Busy">@L["Edit"]</button>
+          <button type="button" id="rp-import" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => _importing = true" disabled="@Busy">@L["Paste from a spreadsheet"]</button>
+          <button type="button" id="rp-submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="() => MoveAsync(() => Api.SubmitBudgetAsync(_company, budget.Id, new VersionBody { Version = budget.Version }))" disabled="@(Busy || budget.Rows.Count == 0)">@L["Submit"]</button>
+          <button type="button" id="rp-delete" class="mud-button-root mud-button-text mud-button-error mud-button-medium" @onclick="DeleteAsync" disabled="@Busy">@L["Delete"]</button>
+        }
+        else if (budget.Status == "submitted")
+        {
+          @if (budget.CanBeDecidedByMe)
+          {
+            <button type="button" id="rp-approve" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="() => MoveAsync(() => Api.ApproveBudgetAsync(_company, budget.Id, new VersionBody { Version = budget.Version }))" disabled="@Busy">@L["Approve"]</button>
+            <button type="button" id="rp-reject" class="mud-button-root mud-button-outlined mud-button-error mud-button-medium" @onclick="() => _rejecting = true" disabled="@Busy">@L["Reject"]</button>
+          }
+          else
+          {
+            <p class="mud-typography mud-typography-body2 rp-muted" id="rp-second-person">@L["A second person approves or rejects this budget, not the one who submitted it."]</p>
+          }
+        }
+        else if (budget.Status == "rejected")
+        {
+          <button type="button" id="rp-reopen" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => MoveAsync(() => Api.ReopenBudgetAsync(_company, budget.Id, new VersionBody { Version = budget.Version }))" disabled="@Busy">@L["Reopen as a draft"]</button>
+        }
+        <button type="button" id="rp-copy" class="mud-button-root mud-button-text mud-button-primary mud-button-medium" @onclick="StartCopy" disabled="@Busy">@L["Copy to a new budget"]</button>
+      </div>
+      @if (_rejecting)
+      {
+        <form class="rp-form" id="rp-reject-form" @onsubmit="RejectAsync" @onsubmit:preventDefault>
+          <label class="rp-field">@L["Reason"]<input id="rp-reject-reason" class="mud-input-slot" dir="auto" required maxlength="500" @bind="_reason" /></label>
+          <div class="rp-row-actions">
+            <button type="submit" id="rp-reject-go" class="mud-button-root mud-button-filled mud-button-error mud-button-medium" disabled="@Busy">@L["Reject"]</button>
+            <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _rejecting = false">@L["Cancel"]</button>
+          </div>
+        </form>
+      }
+      @if (_importing)
+      {
+        <form id="rp-import-form" @onsubmit="ImportAsync" @onsubmit:preventDefault>
+          <p class="mud-typography mud-typography-body2 rp-muted">@L["One account per line, tab-separated: the account code, then twelve months (January first) or one amount for the year. An account pasted here replaces its row; the others stay."]</p>
+          <textarea id="rp-import-text" class="mud-input-slot rp-paste" dir="ltr" required @bind="_pasted"></textarea>
+          <div class="rp-row-actions">
+            <button type="submit" id="rp-import-go" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Import"]</button>
+            <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _importing = false">@L["Cancel"]</button>
+          </div>
+        </form>
+      }
+      @if (_copying)
+      {
+        <form class="rp-form" id="rp-copy-form" @onsubmit="CopyAsync" @onsubmit:preventDefault>
+          <label class="rp-field">@L["Year"]<input id="rp-copy-year" type="number" min="2000" max="2100" class="mud-input-slot" dir="ltr" required @bind="_copyYear" /></label>
+          <label class="rp-field">@L["Name"]<input id="rp-copy-name" class="mud-input-slot" dir="auto" required maxlength="50" @bind="_copyName" /></label>
+          <label class="rp-field">@L["Percent of the amounts"]<input id="rp-copy-percent" type="number" step="0.01" min="0.01" max="1000" class="mud-input-slot" dir="ltr" required @bind="_copyPercent" /></label>
+          <div class="rp-row-actions">
+            <button type="submit" id="rp-copy-go" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Copy"]</button>
+            <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _copying = false">@L["Cancel"]</button>
+          </div>
+        </form>
+      }
+    </section>
+  }
+
+  @if (_form is { } f)
+  {
+    <section class="mud-paper mud-elevation-2 rp-card" id="rp-budget-form-card">
+      <h2 class="mud-typography mud-typography-h6">@(f.Id is null ? L["New budget"] : L["Edit budget"])</h2>
+      <form id="rp-budget-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+        <div class="rp-form">
+          <label class="rp-field">@L["Year"]<input id="rp-b-year" type="number" min="2000" max="2100" class="mud-input-slot" dir="ltr" required disabled="@(f.Id is not null)" @bind="f.Year" /></label>
+          <label class="rp-field">@L["Name"]<input id="rp-b-name" class="mud-input-slot" dir="auto" required maxlength="50" @bind="f.Name" /></label>
+        </div>
+        <div class="rp-scroll">
+          <table class="rp-table rp-grid" id="rp-form-rows">
+            <thead>
+              <tr>
+                <th>@L["Account"]</th>
+                @for (var m = 1; m <= 12; m++) { <th class="rp-num">@MonthName(m)</th> }
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (var i = 0; i < f.Rows.Count; i++)
+              {
+                var row = f.Rows[i];
+                var index = i;
+                <tr class="rp-form-row">
+                  <td>
+                    <select class="mud-input-slot rp-r-account" required @bind="row.AccountCode">
+                      <option value="">@L["Choose an account"]</option>
+                      @foreach (var a in _accounts.Where(a => !f.Rows.Any(o => o != row && o.AccountCode == a.Code)))
+                      {
+                        <option value="@a.Code">@($"{a.Code} - {Name(a.NameEn, a.NameAr)}")</option>
+                      }
+                    </select>
+                  </td>
+                  @for (var m = 0; m < 12; m++)
+                  {
+                    var month = m;
+                    <td class="rp-num"><input type="number" step="0.01" min="0" class="mud-input-slot rp-r-month" dir="ltr" @bind="row.Months[month]" /></td>
+                  }
+                  <td class="rp-row-actions-cell"><button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small rp-r-remove" @onclick="() => f.Rows.RemoveAt(index)">@L["Remove"]</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="rp-row-actions">
+          <button type="button" id="rp-add-row" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="f.AddRow" disabled="@(f.Rows.Count >= 500)">@L["Add an account"]</button>
+          <span class="rp-muted">@L["Total"]: <bdi dir="ltr" id="rp-form-total">@Money(f.Rows.Sum(r => r.Months.Sum(x => x ?? 0d)))</bdi></span>
+        </div>
+        <div class="rp-row-actions">
+          <button type="submit" id="rp-b-save" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _form = null">@L["Cancel"]</button>
+        </div>
+      </form>
+    </section>
+  }
+</div>
+
+@code {
+  private static readonly string[] Statuses = ["draft", "submitted", "approved", "rejected"];
+
+  private sealed record Company(string Code, string NameEn, string NameAr);
+
+  private sealed class RowForm
+  {
+    public string AccountCode { get; set; } = "";
+    public double?[] Months { get; set; } = new double?[12];
+  }
+
+  private sealed class BudgetForm
+  {
+    public int? Id { get; set; }
+    public int Version { get; set; }
+    public int Year { get; set; } = DateTime.Today.Year;
+    public string? Name { get; set; } = "Original";
+    public List<RowForm> Rows { get; set; } = [new RowForm()];
+    public void AddRow() => Rows.Add(new RowForm());
+  }
+
+  private List<Company> _companies = [];
+  private string _company = "";
+  private string _status = "";
+  private int? _yearFilter;
+  private int _count;
+  private List<BudgetAccountDto> _accounts = [];
+  private BudgetDto? _budget;
+  private BudgetForm? _form;
+  private bool _rejecting;
+  private bool _importing;
+  private bool _copying;
+  private string _reason = "";
+  private string _pasted = "";
+  private int _copyYear;
+  private string _copyName = "";
+  private decimal _copyPercent = 100m;
+  private MudTailDataTable? _table;
+  private List<object>? _rows;
+
+  private IReadOnlyList<object> Columns =>
+  [
+    new { key = "year", title = L["Year"].Value, width = "90px" },
+    new { key = "name", title = L["Name"].Value },
+    new { key = "accounts", title = L["Accounts"].Value, width = "110px" },
+    new { key = "total", title = L["Total"].Value, width = "160px" },
+    new { key = "status", title = L["Status"].Value, width = "120px" },
+    new { key = "created", title = L["Entered"].Value, width = "120px" },
+  ];
+
+  private string StatusText(string status) => status switch
+  {
+    "submitted" => L["Submitted"].Value,
+    "approved" => L["Approved"].Value,
+    "rejected" => L["Rejected"].Value,
+    _ => L["Draft"].Value
+  };
+
+  private static string Money(double amount) => amount.ToString("N2", CultureInfo.InvariantCulture);
+
+  private static string Money(decimal amount) => amount.ToString("N2", CultureInfo.InvariantCulture);
+
+  private static string MonthName(int month) => CultureInfo.CurrentUICulture.DateTimeFormat.GetAbbreviatedMonthName(month);
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender)
+    {
+      await RunAsync(async () =>
+      {
+        _companies = await HttpClients.CreateClient(HttpClientNames.WebApi).GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+        _company = _companies.FirstOrDefault()?.Code ?? "";
+      });
+      await LoadAsync();
+    }
+    if (_rows is { } rows && _table is not null)
+    {
+      _rows = null;
+      await _table.SetDataAsync(rows);
+    }
+  }
+
+  private async Task LoadAsync()
+  {
+    if (_company.Length == 0) return;
+    await RunAsync(async () =>
+    {
+      var list = await Api.ListBudgetsAsync(_company, _yearFilter, string.IsNullOrEmpty(_status) ? null : _status);
+      _count = list.Count;
+      _rows = [.. list.Select(b => (object)new
+      {
+        id = b.Id.ToString(CultureInfo.InvariantCulture), year = b.Year.ToString(CultureInfo.InvariantCulture), name = b.Name, accounts = b.Accounts.ToString(CultureInfo.InvariantCulture),
+        total = $"{Money(b.Total)} {b.Currency}", status = StatusText(b.Status), created = b.CreatedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+      })];
+    });
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    (_budget, _form, _rejecting, _importing, _copying) = (null, null, false, false, false);
+    await LoadAsync();
+  }
+
+  private Task SearchAsync() => LoadAsync();
+
+  private async Task OpenAsync(string id)
+  {
+    if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var number)) return;
+    (_form, _rejecting, _importing, _copying) = (null, false, false, false);
+    await RunAsync(async () => _budget = await Api.GetBudgetAsync(_company, number));
+  }
+
+  private async Task LoadAccountsAsync() => _accounts = [.. await Api.ListAccountsAsync(_company, null, true)];
+
+  private async Task NewBudgetAsync()
+  {
+    _budget = null;
+    (_rejecting, _importing, _copying) = (false, false, false);
+    await RunAsync(async () =>
+    {
+      await LoadAccountsAsync();
+      _form = new BudgetForm();
+    });
+  }
+
+  private async Task EditBudgetAsync()
+  {
+    if (_budget is not { } b) return;
+    await RunAsync(async () =>
+    {
+      await LoadAccountsAsync();
+      _form = new BudgetForm
+      {
+        Id = b.Id, Version = b.Version, Year = b.Year, Name = b.Name,
+        Rows = [.. b.Rows.Select(r => new RowForm { AccountCode = r.AccountCode, Months = [.. r.Months.Select(m => (double?)m)] })]
+      };
+    });
+  }
+
+  private void EditBudget() => _ = EditBudgetAsync();
+
+  private async Task SaveAsync()
+  {
+    if (_form is not { } f) return;
+    var input = new BudgetInput
+    {
+      Year = f.Year, Name = f.Name,
+      Rows = [.. f.Rows.Where(r => r.AccountCode.Length > 0).Select(r => new BudgetRowInput { AccountCode = r.AccountCode, Months = [.. r.Months.Select(m => m ?? 0d)] })]
+    };
+    var saved = await RunAsync(async () =>
+    {
+      _budget = f.Id is { } id
+        ? await Api.UpdateBudgetAsync(_company, id, new BudgetEdit { Version = f.Version, Input = input })
+        : await Api.CreateBudgetAsync(_company, new NewBudget { Input = input });
+      await MudTail.ToastAsync(L["Saved."], "success");
+      _form = null;
+    });
+    if (saved) await LoadAsync();
+  }
+
+  private async Task MoveAsync(Func<Task<BudgetDto>> move)
+  {
+    var moved = await RunAsync(async () =>
+    {
+      _budget = await move();
+      _rejecting = false;
+      await MudTail.ToastAsync(L["Saved."], "success");
+    });
+    if (moved) await LoadAsync();
+  }
+
+  private Task RejectAsync() =>
+    _budget is { } b ? MoveAsync(() => Api.RejectBudgetAsync(_company, b.Id, new RejectBody { Version = b.Version, Reason = _reason })) : Task.CompletedTask;
+
+  private async Task ImportAsync()
+  {
+    if (_budget is not { } b) return;
+    var done = await RunAsync(async () =>
+    {
+      _budget = await Api.ImportBudgetAsync(_company, b.Id, new ImportBody { Version = b.Version, Text = _pasted });
+      _importing = false;
+      _pasted = "";
+      await MudTail.ToastAsync(L["Saved."], "success");
+    });
+    if (done) await LoadAsync();
+  }
+
+  private void StartCopy()
+  {
+    if (_budget is not { } b) return;
+    (_copyYear, _copyName, _copyPercent, _copying) = (b.Year + 1, b.Name, 100m, true);
+  }
+
+  private async Task CopyAsync()
+  {
+    if (_budget is not { } b) return;
+    var done = await RunAsync(async () =>
+    {
+      _budget = await Api.CopyBudgetAsync(_company, b.Id, new CopyBody { Year = _copyYear, Name = _copyName, Percent = _copyPercent });
+      _copying = false;
+      await MudTail.ToastAsync(L["Saved."], "success");
+    });
+    if (done) await LoadAsync();
+  }
+
+  private async Task DeleteAsync()
+  {
+    if (_budget is not { } b) return;
+    var deleted = await RunAsync(async () =>
+    {
+      await Api.DeleteBudgetAsync(_company, b.Id);
+      _budget = null;
+      await MudTail.ToastAsync(L["Deleted."], "success");
+    });
+    if (deleted) await LoadAsync();
+  }
+}

@@ -5,9 +5,9 @@ namespace ModularBlazor.Module.ERP.Budgeting.UnitTests;
 public sealed class PermissionsAndEvents
 {
     [Fact]
-    public void ThePermissionsAreUnderThePrefix()
+    public void ThePermissionsAreUnderThePrefixAndApprovalIsApartFromWriting()
     {
-        BudgetingPermissions.All.Select(p => p.Name).ShouldBe(["erp-budgeting.read"]);
+        BudgetingPermissions.All.Select(p => p.Name).ShouldBe(["erp-budgeting.read", "erp-budgeting.budgets.read", "erp-budgeting.budgets.write", "erp-budgeting.budgets.approve"]);
         BudgetingPermissions.All.ShouldAllBe(p => p.Name.StartsWith("erp-budgeting."));
     }
 
