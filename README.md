@@ -2,7 +2,7 @@
 
 Budgeting for the ModularBlazor ERP: budgets per account and month, compared with what Finance posted. See `erp-architecture-plan.md`, phase 13 (slices B0 to B5).
 
-**Status: B1 (module version 0.2.0).** B0 is the module itself: its own copies of MasterData's companies (`erp-masterdata.company-changed.v1`) and of Finance's chart of accounts (`erp-finance.account-changed.v1`), one permission, an empty dashboard and the list of accounts a budget may name. B1 adds budgets (below).
+**Status: B2 (module version 0.3.0).** B0 is the module itself: its own copies of MasterData's companies (`erp-masterdata.company-changed.v1`) and of Finance's chart of accounts (`erp-finance.account-changed.v1`), one permission, an empty dashboard and the list of accounts a budget may name. B1 adds budgets (below).
 
 - **API** (`/api/erp-budgeting`): `dashboard/{company}` (header only until B4) and `accounts/{company}?search=&budgetableOnly=` (up to 500 accounts, by code; the removed ones are left out). Needs `erp-budgeting.read`.
 - **Accounts that take a budget:** revenue and expense accounts that are not groups, are active and were not deleted in Finance. Equity, assets and liabilities do not.
@@ -21,13 +21,21 @@ A budget is a company's plan for one year under a name (its version: *Original*,
 - **Paste import** takes text copied from a spreadsheet: one account per line, tab-separated. A line is the account code and twelve months, or the code and one yearly amount (spread over twelve months, the last month takes the rounding). A first line whose second cell is not a number is a heading and skipped. Amounts may have spaces, thousands commas or Arabic-Indic digits; an empty cell is zero. An account in the paste replaces its row, the other rows stay; a wrong line (named in the error) saves nothing.
 - **Screen** (*Budgeting > Budgets*): a MudTail data table lists the budgets (filter by year and status); the chosen budget shows as a card with its grid and the moves. The grid and its edit form are **plain markup** (a table of number inputs): MudTail has no editable grid component yet. Cards, forms and the company picker are plain markup as before.
 
+## Actuals (B2)
+
+The module keeps its own copy of what Finance posted, from `erp-finance.journal-posted.v1`: a running debit and credit total per company, account, year and month (the entries' lines are not kept), and a mark per entry number so an entry that arrives twice (a replay) counts once. A reversal is an entry of its own with the sides swapped, so it is added like any other. The month is the month of the entry's date.
+
+- **API:** `GET /api/erp-budgeting/actuals/{company}/{year}` (needs `budgets.read`): one row per revenue or expense account with postings, twelve months, a total, and revenue and expense summed apart (by month and in total; adding them would mean nothing). Amounts keep four decimals, as Finance posts them. Revenue is credits less debits; an expense is debits less credits (a refund can make a month negative). Accounts of other types are left out, and so is an account the copy of the chart has not heard of yet.
+- **A module added later:** run Finance's replay for the journal once (`POST /api/erp-finance/replay/{company}?events=journal-posted`; run `account-changed` first so the accounts are known). Replays are safe to repeat.
+- **No screen yet:** B3 compares these actuals with a budget.
+
 ## Plan
 
 | Slice | Delivers |
 | --- | --- |
 | B0 **Done** | This repo: the module, company and account copies, permission, dashboard, added to the Suite as the thirteenth module |
-| B1 **Built (local)** | Budgets: per company, year and version; lines per account and month; paste import; copy; approve by a second person |
-| B2 | Actuals: a copy of the posted lines from `erp-finance.journal-posted.v1` |
+| B1 **Done** | Budgets: per company, year and version; lines per account and month; paste import; copy; approve by a second person |
+| B2 **Built (local)** | Actuals: a copy of the posted lines from `erp-finance.journal-posted.v1` |
 | B3 | Budget against actual per account and month, year to date, warning and over limits |
 | B4 | Excel; a tenth tile on Reporting's dashboard through an event |
 | B5 | Run in the Suite against Finance's trial balance; replay for a module added later |

@@ -3,7 +3,7 @@
   "info": {
     "title": "Budgeting",
     "description": "ERP budgeting: budgets per account and month, compared with what Finance posted. B0: the module, with company and account copies.",
-    "version": "0.2.0"
+    "version": "0.3.0"
   },
   "servers": [
     {
@@ -546,6 +546,46 @@
         }
       }
     },
+    "/api/erp-budgeting/actuals/{company}/{year}": {
+      "get": {
+        "tags": [
+          "Budgeting"
+        ],
+        "operationId": "Budgeting_GetActuals",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActualsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/erp-budgeting/accounts/{company}": {
       "get": {
         "tags": [
@@ -597,6 +637,95 @@
   },
   "components": {
     "schemas": {
+      "ActualRowDto": {
+        "required": [
+          "accountCode",
+          "nameEn",
+          "nameAr",
+          "type",
+          "months",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "accountCode": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "total": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "ActualsDto": {
+        "required": [
+          "companyCode",
+          "year",
+          "currency",
+          "rows",
+          "revenueMonths",
+          "revenueTotal",
+          "expenseMonths",
+          "expenseTotal"
+        ],
+        "type": "object",
+        "properties": {
+          "companyCode": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActualRowDto"
+            }
+          },
+          "revenueMonths": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "revenueTotal": {
+            "type": "number",
+            "format": "double"
+          },
+          "expenseMonths": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "expenseTotal": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "BudgetAccountDto": {
         "required": [
           "companyCode",

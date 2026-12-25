@@ -13,5 +13,5 @@ public sealed class PermissionsAndEvents
 
     [Fact]
     public void TheCompanyAndAccountEventsAreRead() =>
-        BudgetingEvents.Subscriptions.ShouldBe(["erp-masterdata.company-changed.v1", "erp-finance.account-changed.v1"]);
+        BudgetingEvents.Subscriptions.ShouldBe(["erp-masterdata.company-changed.v1", "erp-finance.account-changed.v1", "erp-finance.journal-posted.v1"]);
 }

@@ -6,6 +6,7 @@ using ModularBlazor.Module.ERP.Budgeting.Infrastructure;
 using ModularBlazor.Module.ERP.Budgeting.UseCases;
 using ModularBlazor.Module.ERP.Budgeting.UseCases.Companies;
 using ModularBlazor.Module.ERP.Budgeting.UseCases.Accounts;
+using ModularBlazor.Module.ERP.Budgeting.UseCases.Actuals;
 
 namespace ModularBlazor.Module.ERP.Budgeting.Web.Configurations;
 
@@ -21,6 +22,7 @@ public static class ServiceConfigs
         // Integration event handlers, by pattern; the same patterns are the manifest's Subscriptions.
         services.AddIntegrationHandler<CompanyChangedHandler>(BudgetingEvents.CompanyChanged);
         services.AddIntegrationHandler<AccountChangedHandler>(BudgetingEvents.AccountChanged);
+        services.AddIntegrationHandler<JournalPostedHandler>(BudgetingEvents.JournalPosted);
 
         services.AddMediatorSourceGen();
         return services;

@@ -9,6 +9,9 @@ public static class BudgetingEvents
     /// <summary>Finance's chart of accounts, to keep the copy a budget line names.</summary>
     public const string AccountChanged = "erp-finance.account-changed.v1";
 
+    /// <summary>Finance's posted entries, to keep the actuals by account and month.</summary>
+    public const string JournalPosted = "erp-finance.journal-posted.v1";
+
     /// <summary>The patterns this module handles (the manifest's <c>Subscriptions</c>).</summary>
-    public static IReadOnlyList<string> Subscriptions { get; } = [CompanyChanged, AccountChanged];
+    public static IReadOnlyList<string> Subscriptions { get; } = [CompanyChanged, AccountChanged, JournalPosted];
 }

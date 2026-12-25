@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ModularBlazor.Module.ERP.Budgeting.Core;
 using ModularBlazor.Module.ERP.Budgeting.Core.AccountAggregate;
+using ModularBlazor.Module.ERP.Budgeting.Core.ActualAggregate;
 using ModularBlazor.Module.ERP.Budgeting.Core.BudgetAggregate;
 using ModularBlazor.Module.ERP.Budgeting.Core.CompanyAggregate;
 
@@ -64,5 +65,29 @@ public sealed class BudgetConfiguration : IEntityTypeConfiguration<Budget>
             line.HasIndex("BudgetId", nameof(BudgetLine.AccountCode), nameof(BudgetLine.Month)).IsUnique();
         });
         budget.Navigation(b => b.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+public sealed class ActualBalanceConfiguration : IEntityTypeConfiguration<ActualBalance>
+{
+    public void Configure(EntityTypeBuilder<ActualBalance> balance)
+    {
+        balance.ToTable("actual_balances");
+        balance.Property(b => b.CompanyCode).HasMaxLength(Rules.CompanyCodeMaxLength);
+        balance.Property(b => b.Account).HasMaxLength(Rules.AccountCodeMaxLength);
+        balance.Property(b => b.Debit).HasPrecision(18, 4);
+        balance.Property(b => b.Credit).HasPrecision(18, 4);
+        balance.HasIndex(b => new { b.TenantId, b.CompanyCode, b.Year, b.Account, b.Month }).IsUnique();
+    }
+}
+
+public sealed class PostedEntryMarkConfiguration : IEntityTypeConfiguration<PostedEntryMark>
+{
+    public void Configure(EntityTypeBuilder<PostedEntryMark> mark)
+    {
+        mark.ToTable("posted_entry_marks");
+        mark.Property(m => m.CompanyCode).HasMaxLength(Rules.CompanyCodeMaxLength);
+        mark.Property(m => m.Number).HasMaxLength(50);
+        mark.HasIndex(m => new { m.TenantId, m.CompanyCode, m.Number }).IsUnique();
     }
 }
