@@ -55,5 +55,19 @@
   "Rejected": "مرفوضة",
   "Draft": "مسودة",
   "Saved.": "تم الحفظ.",
-  "Deleted.": "تم الحذف."
+  "Deleted.": "تم الحذف.",
+  "Compare with actual": "مقارنة بالفعلي",
+  "Through month": "حتى شهر",
+  "Warning at {0}% and over {1}% of the budget so far, for expenses.": "تنبيه عند {0}٪ وتجاوز عند {1}٪ من الموازنة حتى الآن، للمصروفات.",
+  "Budget so far": "الموازنة حتى الآن",
+  "Actual so far": "الفعلي حتى الآن",
+  "Difference": "الفرق",
+  "Used": "المستهلك",
+  "Standing": "الوضع",
+  "Revenue": "الإيرادات",
+  "Expenses": "المصروفات",
+  "Nothing budgeted or posted yet.": "لا توجد مبالغ موازنة أو قيود بعد.",
+  "Over budget": "تجاوز الموازنة",
+  "Near the limit": "قريب من الحد",
+  "Within budget": "ضمن الموازنة"
 }

@@ -23,6 +23,7 @@ public static class BudgetEndpoints
     {
         group.MapGet("/{company}", ListAsync).RequirePermission(BudgetingPermissions.BudgetsRead).WithName("Budgeting_ListBudgets");
         group.MapGet("/{company}/{id:int}", GetAsync).RequirePermission(BudgetingPermissions.BudgetsRead).WithName("Budgeting_GetBudget");
+        group.MapGet("/{company}/{id:int}/actual", CompareAsync).RequirePermission(BudgetingPermissions.BudgetsRead).WithName("Budgeting_CompareBudget");
         group.MapPost("/{company}", CreateAsync).RequirePermission(BudgetingPermissions.BudgetsWrite).WithName("Budgeting_CreateBudget");
         group.MapPut("/{company}/{id:int}", UpdateAsync).RequirePermission(BudgetingPermissions.BudgetsWrite).WithName("Budgeting_UpdateBudget");
         group.MapDelete("/{company}/{id:int}", DeleteAsync).RequirePermission(BudgetingPermissions.BudgetsWrite).WithName("Budgeting_DeleteBudget");
@@ -39,6 +40,9 @@ public static class BudgetEndpoints
 
     private static async Task<Results<Ok<BudgetDto>, ProblemHttpResult>> GetAsync(string company, int id, ISender sender, CancellationToken ct) =>
         (await sender.Send(new GetBudgetQuery(company, id), ct)).ToOkResult();
+
+    private static async Task<Results<Ok<ComparisonDto>, ProblemHttpResult>> CompareAsync(string company, int id, int? through, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new CompareBudgetQuery(company, id, through), ct)).ToOkResult();
 
     private static async Task<Results<Created<BudgetDto>, ProblemHttpResult>> CreateAsync(string company, NewBudget b, ISender sender, CancellationToken ct) =>
         (await sender.Send(new CreateBudgetCommand(company, b.Input), ct)).ToCreatedResult(x => $"budgets/{x.CompanyCode}/{x.Id}");

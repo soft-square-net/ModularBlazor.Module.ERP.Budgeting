@@ -55,5 +55,19 @@
   "Rejected": "Rejected",
   "Draft": "Draft",
   "Saved.": "Saved.",
-  "Deleted.": "Deleted."
+  "Deleted.": "Deleted.",
+  "Compare with actual": "Compare with actual",
+  "Through month": "Through month",
+  "Warning at {0}% and over {1}% of the budget so far, for expenses.": "Warning at {0}% and over {1}% of the budget so far, for expenses.",
+  "Budget so far": "Budget so far",
+  "Actual so far": "Actual so far",
+  "Difference": "Difference",
+  "Used": "Used",
+  "Standing": "Standing",
+  "Revenue": "Revenue",
+  "Expenses": "Expenses",
+  "Nothing budgeted or posted yet.": "Nothing budgeted or posted yet.",
+  "Over budget": "Over budget",
+  "Near the limit": "Near the limit",
+  "Within budget": "Within budget"
 }

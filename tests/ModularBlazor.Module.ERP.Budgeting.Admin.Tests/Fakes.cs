@@ -65,6 +65,16 @@ public sealed class FakeApi : HttpMessageHandler
             """,
         ["POST /api/erp-budgeting/budgets/HQ"] = Budget("draft"),
         ["/api/erp-budgeting/budgets/HQ/7"] = Budget("draft"),
+        ["/api/erp-budgeting/budgets/HQ/7/actual"] = """
+            { "budgetId": 7, "companyCode": "HQ", "year": 2027, "name": "Original", "status": "draft", "currency": "EGP", "through": 3, "warningPercent": 90, "overPercent": 100,
+              "rows": [
+                { "accountCode": "4101", "nameEn": "Service revenue", "nameAr": "إيرادات الخدمات", "type": "Revenue", "budget": [1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000], "actual": [0,0,0,0,0,0,0,0,0,0,0,0], "budgetSoFar": 3000, "actualSoFar": 890, "difference": -2110, "percentUsed": 29.7, "standing": "ok" },
+                { "accountCode": "5110", "nameEn": "Travel", "nameAr": "سفر", "type": "Expense", "budget": [100,100,100,100,100,100,100,100,100,100,100,100], "actual": [0,0,0,0,0,0,0,0,0,0,0,0], "budgetSoFar": 300, "actualSoFar": 310, "difference": 10, "percentUsed": 103.3, "standing": "over" },
+                { "accountCode": "5199", "nameEn": "Other", "nameAr": "أخرى", "type": "Expense", "budget": [10,10,10,10,10,10,10,10,10,10,10,10], "actual": [0,0,0,0,0,0,0,0,0,0,0,0], "budgetSoFar": 30, "actualSoFar": 28, "difference": -2, "percentUsed": 93.3, "standing": "warning" } ],
+              "totals": [
+                { "type": "Revenue", "budgetSoFar": 3000, "actualSoFar": 890, "difference": -2110, "percentUsed": 29.7, "budgetYear": 12000, "actualYear": 890 },
+                { "type": "Expense", "budgetSoFar": 330, "actualSoFar": 338, "difference": 8, "percentUsed": 102.4, "budgetYear": 1320, "actualYear": 338 } ] }
+            """,
         ["PUT /api/erp-budgeting/budgets/HQ/7"] = Budget("draft"),
         ["POST /api/erp-budgeting/budgets/HQ/7/submit"] = Budget("submitted"),
         ["POST /api/erp-budgeting/budgets/HQ/7/import"] = Budget("draft"),
@@ -83,10 +93,14 @@ public sealed class FakeApi : HttpMessageHandler
           "copiedFrom": null, "canBeDecidedByMe": {{(canDecide ? "true" : "false")}}, "version": 1 }
         """;
 
+    /// <summary>Every request with its query string, for the tests that look at it.</summary>
+    public List<string> Requests { get; } = [];
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var path = request.RequestUri!.AbsolutePath.TrimEnd('/');
         Calls.Add((request.Method.Method, path));
+        Requests.Add($"{request.Method.Method} {request.RequestUri.PathAndQuery}");
         if (request.Content is { } content) Bodies[$"{request.Method.Method} {path}"] = await content.ReadAsStringAsync(cancellationToken);
         var json = Answers.TryGetValue($"{request.Method.Method} {path}", out var specific) ? specific : Answers.GetValueOrDefault(path);
         return json is not null

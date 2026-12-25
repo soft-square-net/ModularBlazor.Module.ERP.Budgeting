@@ -111,8 +111,70 @@
         {
           <button type="button" id="rp-reopen" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => MoveAsync(() => Api.ReopenBudgetAsync(_company, budget.Id, new VersionBody { Version = budget.Version }))" disabled="@Busy">@L["Reopen as a draft"]</button>
         }
+        <button type="button" id="rp-compare" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => CompareAsync(null)" disabled="@Busy">@L["Compare with actual"]</button>
         <button type="button" id="rp-copy" class="mud-button-root mud-button-text mud-button-primary mud-button-medium" @onclick="StartCopy" disabled="@Busy">@L["Copy to a new budget"]</button>
       </div>
+      @if (_comparison is { } cmp)
+      {
+        <div id="rp-comparison">
+          <div class="rp-toolbar">
+            <label class="rp-field">@L["Through month"]
+              <select id="rp-through" class="mud-input-slot" value="@cmp.Through" @onchange="ChooseMonthAsync">
+                @for (var m = 1; m <= 12; m++) { <option value="@m" selected="@(m == cmp.Through)">@MonthName(m)</option> }
+              </select>
+            </label>
+            <span class="rp-muted">@L["Warning at {0}% and over {1}% of the budget so far, for expenses.", cmp.WarningPercent.ToString("0.##", CultureInfo.InvariantCulture), cmp.OverPercent.ToString("0.##", CultureInfo.InvariantCulture)]</span>
+          </div>
+          <div class="rp-scroll">
+            <table class="rp-table" id="rp-comparison-rows">
+              <thead>
+                <tr>
+                  <th>@L["Account"]</th>
+                  <th class="rp-num">@L["Budget so far"]</th>
+                  <th class="rp-num">@L["Actual so far"]</th>
+                  <th class="rp-num">@L["Difference"]</th>
+                  <th class="rp-num">@L["Used"]</th>
+                  <th>@L["Standing"]</th>
+                </tr>
+              </thead>
+              <tbody>
+                @foreach (var group in new[] { "Revenue", "Expense" })
+                {
+                  var total = cmp.Totals.FirstOrDefault(x => x.Type == group);
+                  var groupRows = cmp.Rows.Where(x => x.Type == group).ToList();
+                  @if (groupRows.Count > 0)
+                  {
+                    <tr class="rp-group"><th colspan="6">@(group == "Revenue" ? L["Revenue"] : L["Expenses"])</th></tr>
+                    @foreach (var row in groupRows)
+                    {
+                      <tr class="rp-standing-@row.Standing" data-account="@row.AccountCode">
+                        <td>@($"{row.AccountCode} - {Name(row.NameEn, row.NameAr)}")</td>
+                        <td class="rp-num"><bdi dir="ltr">@Money(row.BudgetSoFar)</bdi></td>
+                        <td class="rp-num"><bdi dir="ltr">@Money(row.ActualSoFar)</bdi></td>
+                        <td class="rp-num"><bdi dir="ltr">@Money(row.Difference)</bdi></td>
+                        <td class="rp-num"><bdi dir="ltr">@Percent(row.PercentUsed)</bdi></td>
+                        <td class="rp-standing">@StandingText(row.Standing)</td>
+                      </tr>
+                    }
+                    @if (total is not null)
+                    {
+                      <tr class="rp-total" data-total="@group">
+                        <td>@L["Total"]</td>
+                        <td class="rp-num"><bdi dir="ltr">@Money(total.BudgetSoFar)</bdi></td>
+                        <td class="rp-num"><bdi dir="ltr">@Money(total.ActualSoFar)</bdi></td>
+                        <td class="rp-num"><bdi dir="ltr">@Money(total.Difference)</bdi></td>
+                        <td class="rp-num"><bdi dir="ltr">@Percent(total.PercentUsed)</bdi></td>
+                        <td></td>
+                      </tr>
+                    }
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (cmp.Rows.Count == 0) { <p class="rp-muted">@L["Nothing budgeted or posted yet."]</p> }
+        </div>
+      }
       @if (_rejecting)
       {
         <form class="rp-form" id="rp-reject-form" @onsubmit="RejectAsync" @onsubmit:preventDefault>
@@ -243,6 +305,7 @@
   private int _copyYear;
   private string _copyName = "";
   private decimal _copyPercent = 100m;
+  private ComparisonDto? _comparison;
   private MudTailDataTable? _table;
   private List<object>? _rows;
 
@@ -262,6 +325,15 @@
     "approved" => L["Approved"].Value,
     "rejected" => L["Rejected"].Value,
     _ => L["Draft"].Value
+  };
+
+  private static string Percent(decimal? value) => value is { } v ? v.ToString("0.#", CultureInfo.InvariantCulture) + "%" : "-";
+
+  private string StandingText(string standing) => standing switch
+  {
+    "over" => L["Over budget"].Value,
+    "warning" => L["Near the limit"].Value,
+    _ => L["Within budget"].Value
   };
 
   private static string Money(double amount) => amount.ToString("N2", CultureInfo.InvariantCulture);
@@ -312,8 +384,18 @@
 
   private Task SearchAsync() => LoadAsync();
 
+  private Task ChooseMonthAsync(ChangeEventArgs e) =>
+    CompareAsync(int.TryParse(e.Value?.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var month) ? month : null);
+
+  private async Task CompareAsync(int? through)
+  {
+    if (_budget is not { } b) return;
+    await RunAsync(async () => _comparison = await Api.CompareBudgetAsync(_company, b.Id, through));
+  }
+
   private async Task OpenAsync(string id)
   {
+    _comparison = null;
     if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var number)) return;
     (_form, _rejecting, _importing, _copying) = (null, false, false, false);
     await RunAsync(async () => _budget = await Api.GetBudgetAsync(_company, number));
@@ -372,6 +454,7 @@
     var moved = await RunAsync(async () =>
     {
       _budget = await move();
+      _comparison = null;
       _rejecting = false;
       await MudTail.ToastAsync(L["Saved."], "success");
     });

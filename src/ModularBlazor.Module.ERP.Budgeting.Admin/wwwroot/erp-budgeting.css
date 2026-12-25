@@ -24,4 +24,8 @@
 .rp-grid select { max-width: 16rem; }
 .rp-grid tfoot td { font-weight: 600; }
 .rp-paste { width: 100%; min-height: 8rem; font-family: monospace; }
+.rp-group th { text-align: start; padding-block-start: 12px; color: var(--mud-palette-text-secondary); }
+.rp-total td { font-weight: 600; border-block-start: 1px solid var(--mud-palette-lines-default); }
+.rp-standing-over .rp-standing { color: var(--mud-palette-error); font-weight: 600; }
+.rp-standing-warning .rp-standing { color: var(--mud-palette-warning); font-weight: 600; }
 

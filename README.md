@@ -2,7 +2,7 @@
 
 Budgeting for the ModularBlazor ERP: budgets per account and month, compared with what Finance posted. See `erp-architecture-plan.md`, phase 13 (slices B0 to B5).
 
-**Status: B2 (module version 0.3.0).** B0 is the module itself: its own copies of MasterData's companies (`erp-masterdata.company-changed.v1`) and of Finance's chart of accounts (`erp-finance.account-changed.v1`), one permission, an empty dashboard and the list of accounts a budget may name. B1 adds budgets (below).
+**Status: B3 (module version 0.4.0).** B0 is the module itself: its own copies of MasterData's companies (`erp-masterdata.company-changed.v1`) and of Finance's chart of accounts (`erp-finance.account-changed.v1`), one permission, an empty dashboard and the list of accounts a budget may name. B1 adds budgets (below).
 
 - **API** (`/api/erp-budgeting`): `dashboard/{company}` (header only until B4) and `accounts/{company}?search=&budgetableOnly=` (up to 500 accounts, by code; the removed ones are left out). Needs `erp-budgeting.read`.
 - **Accounts that take a budget:** revenue and expense accounts that are not groups, are active and were not deleted in Finance. Equity, assets and liabilities do not.
@@ -27,7 +27,16 @@ The module keeps its own copy of what Finance posted, from `erp-finance.journal-
 
 - **API:** `GET /api/erp-budgeting/actuals/{company}/{year}` (needs `budgets.read`): one row per revenue or expense account with postings, twelve months, a total, and revenue and expense summed apart (by month and in total; adding them would mean nothing). Amounts keep four decimals, as Finance posts them. Revenue is credits less debits; an expense is debits less credits (a refund can make a month negative). Accounts of other types are left out, and so is an account the copy of the chart has not heard of yet.
 - **A module added later:** run Finance's replay for the journal once (`POST /api/erp-finance/replay/{company}?events=journal-posted`; run `account-changed` first so the accounts are known). Replays are safe to repeat.
-- **No screen yet:** B3 compares these actuals with a budget.
+
+## Budget against actual (B3)
+
+`GET /api/erp-budgeting/budgets/{company}/{id}/actual?through=` (needs `budgets.read`) sets a budget beside what Finance posted in its year. It works for a budget in any status.
+
+- **So far** is year to date through the chosen month (`through`, 1 to 12). Left out, it is the current month for a budget of this year and December for any other year.
+- **Per account** (revenue and expense accounts that have a budget or postings): the twelve months of each, budget and actual so far, the difference (*actual minus budget*, so over zero is an expense overspent or revenue ahead of plan), and the percent used (actual so far over budget so far, one decimal; none when nothing is budgeted so far). Spending on an account with no budget is a row of its own and counts as over.
+- **Standing** warns about expenses only: at or over `Budgeting:WarningPercent` (default 90) of the budget so far is a warning, over `Budgeting:OverPercent` (default 100) is over. Revenue is never a warning; a shortfall shows in the difference and percent. The page shows the standing in words as well as colour.
+- **Totals** are revenue and expense apart, each with so far and whole year, never added together.
+- **Screen:** *Compare with actual* on a budget's card, with a month picker; plain markup table, like the grid.
 
 ## Plan
 
@@ -35,8 +44,8 @@ The module keeps its own copy of what Finance posted, from `erp-finance.journal-
 | --- | --- |
 | B0 **Done** | This repo: the module, company and account copies, permission, dashboard, added to the Suite as the thirteenth module |
 | B1 **Done** | Budgets: per company, year and version; lines per account and month; paste import; copy; approve by a second person |
-| B2 **Built (local)** | Actuals: a copy of the posted lines from `erp-finance.journal-posted.v1` |
-| B3 | Budget against actual per account and month, year to date, warning and over limits |
+| B2 **Done** | Actuals: a copy of the posted lines from `erp-finance.journal-posted.v1` |
+| B3 **Built (local)** | Budget against actual per account and month, year to date, warning and over limits |
 | B4 | Excel; a tenth tile on Reporting's dashboard through an event |
 | B5 | Run in the Suite against Finance's trial balance; replay for a module added later |
 

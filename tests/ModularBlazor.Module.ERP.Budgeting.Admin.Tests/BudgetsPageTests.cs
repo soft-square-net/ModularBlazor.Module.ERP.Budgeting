@@ -137,4 +137,37 @@ public sealed class BudgetsPageTests : BudgetingTestContext
         page.WaitForAssertion(() => Api.Calls.ShouldContain(("POST", "/api/erp-budgeting/budgets/HQ/7/import")));
         Api.Bodies["POST /api/erp-budgeting/budgets/HQ/7/import"].ShouldContain("5110");
     }
+
+    [Fact]
+    public void ComparingShowsRevenueAndExpensesApartWithAStandingInWordsForEachAccount()
+    {
+        var page = Render();
+        OpenBudget(page);
+
+        page.Find("#rp-compare").Click();
+
+        page.WaitForAssertion(() => Api.Calls.ShouldContain(("GET", "/api/erp-budgeting/budgets/HQ/7/actual")));
+        page.WaitForAssertion(() => page.Find("#rp-comparison-rows"));
+        page.FindAll("#rp-comparison-rows tr[data-account]").Select(r => r.GetAttribute("data-account")).ShouldBe(["4101", "5110", "5199"]);
+        page.FindAll("tr[data-total]").Select(r => r.GetAttribute("data-total")).ShouldBe(["Revenue", "Expense"]);
+        page.Find("tr[data-account='5110'] .rp-standing").TextContent.ShouldBe("Over budget");
+        page.Find("tr[data-account='5110']").ClassList.ShouldContain("rp-standing-over");
+        page.Find("tr[data-account='5199'] .rp-standing").TextContent.ShouldBe("Near the limit");
+        page.Find("tr[data-account='4101'] .rp-standing").TextContent.ShouldBe("Within budget");
+        page.Find("tr[data-account='5110']").TextContent.ShouldContain("103.3%");
+        page.FindAll("#rp-through option").Count.ShouldBe(12);
+    }
+
+    [Fact]
+    public void ChoosingAnotherMonthAsksForThatMonth()
+    {
+        var page = Render();
+        OpenBudget(page);
+        page.Find("#rp-compare").Click();
+        page.WaitForAssertion(() => page.Find("#rp-through"));
+
+        page.Find("#rp-through").Change("5");
+
+        page.WaitForAssertion(() => Api.Requests.ShouldContain("GET /api/erp-budgeting/budgets/HQ/7/actual?through=5"));
+    }
 }
