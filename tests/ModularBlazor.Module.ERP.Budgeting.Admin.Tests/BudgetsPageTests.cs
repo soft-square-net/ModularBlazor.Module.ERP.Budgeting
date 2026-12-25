@@ -76,7 +76,9 @@ public sealed class BudgetsPageTests : BudgetingTestContext
         body.ShouldContain("\"name\":\"Original\"");
         body.ShouldContain("\"accountCode\":\"5110\"");
         page.WaitForAssertion(() => page.Find("#rp-budget-status").TextContent.ShouldBe("Draft"));
-        page.Find("#rp-grid-total").TextContent.ShouldBe("1,200.00");
+        page.Find("#rp-grid-revenue").TextContent.ShouldBe("0.00");
+        page.Find("#rp-grid-expenses").TextContent.ShouldBe("1,200.00");
+        page.FindAll("tr[data-grid-total]").Select(r => r.GetAttribute("data-grid-total")).ShouldBe(["Revenue", "Expense"]);
         page.FindAll("#rp-budget-rows tbody tr").Count.ShouldBe(1);
     }
 

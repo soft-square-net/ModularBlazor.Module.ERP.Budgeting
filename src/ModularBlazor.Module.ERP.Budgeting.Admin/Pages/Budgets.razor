@@ -48,7 +48,8 @@
     <section class="mud-paper mud-elevation-2 rp-card" id="rp-budget-card">
       <h2 class="mud-typography mud-typography-h6">@budget.Year - @budget.Name - <span id="rp-budget-status">@StatusText(budget.Status)</span></h2>
       <dl class="rp-facts">
-        <div><dt>@L["Total"]</dt><dd><bdi dir="ltr" id="rp-budget-total">@Money(budget.Total) @budget.Currency</bdi></dd></div>
+        <div><dt>@L["Revenue"]</dt><dd><bdi dir="ltr" id="rp-budget-revenue">@Money(budget.RevenueTotal) @budget.Currency</bdi></dd></div>
+        <div><dt>@L["Expenses"]</dt><dd><bdi dir="ltr" id="rp-budget-expenses">@Money(budget.ExpenseTotal) @budget.Currency</bdi></dd></div>
         <div><dt>@L["Written by"]</dt><dd>@(budget.CreatedBy ?? "-")</dd></div>
         @if (budget.CopiedFrom is { } from) { <div><dt>@L["Copied from"]</dt><dd id="rp-budget-from">@from</dd></div> }
         @if (budget.SubmittedBy is { } submitter) { <div><dt>@L["Submitted by"]</dt><dd>@submitter</dd></div> }
@@ -78,10 +79,15 @@
               }
             </tbody>
             <tfoot>
-              <tr>
-                <td>@L["Total"]</td>
-                @foreach (var amount in budget.MonthTotals) { <td class="rp-num"><bdi dir="ltr">@Money(amount)</bdi></td> }
-                <td class="rp-num"><bdi dir="ltr" id="rp-grid-total">@Money(budget.Total)</bdi></td>
+              <tr data-grid-total="Revenue">
+                <td>@L["Revenue"]</td>
+                @foreach (var amount in budget.RevenueMonths) { <td class="rp-num"><bdi dir="ltr">@Money(amount)</bdi></td> }
+                <td class="rp-num"><bdi dir="ltr" id="rp-grid-revenue">@Money(budget.RevenueTotal)</bdi></td>
+              </tr>
+              <tr data-grid-total="Expense">
+                <td>@L["Expenses"]</td>
+                @foreach (var amount in budget.ExpenseMonths) { <td class="rp-num"><bdi dir="ltr">@Money(amount)</bdi></td> }
+                <td class="rp-num"><bdi dir="ltr" id="rp-grid-expenses">@Money(budget.ExpenseTotal)</bdi></td>
               </tr>
             </tfoot>
           </table>
@@ -257,7 +263,8 @@
         </div>
         <div class="rp-row-actions">
           <button type="button" id="rp-add-row" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="f.AddRow" disabled="@(f.Rows.Count >= 500)">@L["Add an account"]</button>
-          <span class="rp-muted">@L["Total"]: <bdi dir="ltr" id="rp-form-total">@Money(f.Rows.Sum(r => r.Months.Sum(x => x ?? 0d)))</bdi></span>
+          <span class="rp-muted">@L["Revenue"]: <bdi dir="ltr" id="rp-form-revenue">@Money(FormTotal(f, "Revenue"))</bdi></span>
+          <span class="rp-muted">@L["Expenses"]: <bdi dir="ltr" id="rp-form-expenses">@Money(FormTotal(f, "Expense"))</bdi></span>
         </div>
         <div class="rp-row-actions">
           <button type="submit" id="rp-b-save" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
@@ -314,7 +321,8 @@
     new { key = "year", title = L["Year"].Value, width = "90px" },
     new { key = "name", title = L["Name"].Value },
     new { key = "accounts", title = L["Accounts"].Value, width = "110px" },
-    new { key = "total", title = L["Total"].Value, width = "160px" },
+    new { key = "revenue", title = L["Revenue"].Value, width = "160px" },
+    new { key = "expenses", title = L["Expenses"].Value, width = "160px" },
     new { key = "status", title = L["Status"].Value, width = "120px" },
     new { key = "created", title = L["Entered"].Value, width = "120px" },
   ];
@@ -335,6 +343,9 @@
     "warning" => L["Near the limit"].Value,
     _ => L["Within budget"].Value
   };
+
+  private double FormTotal(BudgetForm form, string type) =>
+    form.Rows.Where(r => _accounts.Any(a => a.Code == r.AccountCode && a.Type == type)).Sum(r => r.Months.Sum(x => x ?? 0d));
 
   private static string Money(double amount) => amount.ToString("N2", CultureInfo.InvariantCulture);
 
@@ -370,7 +381,7 @@
       _rows = [.. list.Select(b => (object)new
       {
         id = b.Id.ToString(CultureInfo.InvariantCulture), year = b.Year.ToString(CultureInfo.InvariantCulture), name = b.Name, accounts = b.Accounts.ToString(CultureInfo.InvariantCulture),
-        total = $"{Money(b.Total)} {b.Currency}", status = StatusText(b.Status), created = b.CreatedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        revenue = $"{Money(b.RevenueTotal)} {b.Currency}", expenses = $"{Money(b.ExpenseTotal)} {b.Currency}", status = StatusText(b.Status), created = b.CreatedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
       })];
     });
   }

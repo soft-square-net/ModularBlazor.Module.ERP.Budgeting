@@ -61,7 +61,7 @@ public sealed class FakeApi : HttpMessageHandler
               { "companyCode": "HQ", "code": "5110", "nameEn": "Travel", "nameAr": "سفر", "type": "Expense", "parentCode": "5", "isGroup": false, "isActive": true, "canBeBudgeted": true } ]
             """,
         ["/api/erp-budgeting/budgets/HQ"] = """
-            [ { "id": 7, "companyCode": "HQ", "year": 2027, "name": "Original", "status": "draft", "currency": "EGP", "total": 1200.00, "accounts": 1, "createdAt": "2027-03-15T09:00:00+00:00" } ]
+            [ { "id": 7, "companyCode": "HQ", "year": 2027, "name": "Original", "status": "draft", "currency": "EGP", "revenueTotal": 0, "expenseTotal": 1200.00, "accounts": 1, "createdAt": "2027-03-15T09:00:00+00:00" } ]
             """,
         ["POST /api/erp-budgeting/budgets/HQ"] = Budget("draft"),
         ["/api/erp-budgeting/budgets/HQ/7"] = Budget("draft"),
@@ -86,9 +86,9 @@ public sealed class FakeApi : HttpMessageHandler
 
     /// <summary>A budget as the API answers it: one row (Travel, 100 a month); <paramref name="canDecide"/> is false for the person who submitted it.</summary>
     public static string Budget(string status, bool canDecide = false, int id = 7, int year = 2027) => $$"""
-        { "id": {{id}}, "companyCode": "HQ", "year": {{year}}, "name": "Original", "status": "{{status}}", "currency": "EGP", "total": 1200.00,
+        { "id": {{id}}, "companyCode": "HQ", "year": {{year}}, "name": "Original", "status": "{{status}}", "currency": "EGP", "revenueTotal": 0, "expenseTotal": 1200.00,
           "rows": [ { "accountCode": "5110", "nameEn": "Travel", "nameAr": "سفر", "type": "Expense", "months": [100,100,100,100,100,100,100,100,100,100,100,100], "total": 1200.00 } ],
-          "monthTotals": [100,100,100,100,100,100,100,100,100,100,100,100],
+          "revenueMonths": [0,0,0,0,0,0,0,0,0,0,0,0], "expenseMonths": [100,100,100,100,100,100,100,100,100,100,100,100],
           "createdAt": "2027-03-15T09:00:00+00:00", "createdBy": "ann", "submittedAt": null, "submittedBy": null, "decidedAt": null, "decidedBy": null, "rejectedReason": null,
           "copiedFrom": null, "canBeDecidedByMe": {{(canDecide ? "true" : "false")}}, "version": 1 }
         """;

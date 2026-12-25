@@ -1688,16 +1688,23 @@ namespace ModularBlazor.Module.ERP.Budgeting.Client
         [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
         public string Currency { get; set; } = default!;
 
-        [System.Text.Json.Serialization.JsonPropertyName("total")]
-        public decimal Total { get; set; } = default!;
+        [System.Text.Json.Serialization.JsonPropertyName("revenueTotal")]
+        public decimal RevenueTotal { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("expenseTotal")]
+        public decimal ExpenseTotal { get; set; } = default!;
 
         [System.Text.Json.Serialization.JsonPropertyName("rows")]
         [System.ComponentModel.DataAnnotations.Required]
         public System.Collections.Generic.IReadOnlyList<BudgetRowDto> Rows { get; set; } = new System.Collections.Generic.List<BudgetRowDto>();
 
-        [System.Text.Json.Serialization.JsonPropertyName("monthTotals")]
+        [System.Text.Json.Serialization.JsonPropertyName("revenueMonths")]
         [System.ComponentModel.DataAnnotations.Required]
-        public System.Collections.Generic.IReadOnlyList<double> MonthTotals { get; set; } = new System.Collections.Generic.List<double>();
+        public System.Collections.Generic.IReadOnlyList<double> RevenueMonths { get; set; } = new System.Collections.Generic.List<double>();
+
+        [System.Text.Json.Serialization.JsonPropertyName("expenseMonths")]
+        [System.ComponentModel.DataAnnotations.Required]
+        public System.Collections.Generic.IReadOnlyList<double> ExpenseMonths { get; set; } = new System.Collections.Generic.List<double>();
 
         [System.Text.Json.Serialization.JsonPropertyName("createdAt")]
         [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
@@ -1872,8 +1879,11 @@ namespace ModularBlazor.Module.ERP.Budgeting.Client
         [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
         public string Currency { get; set; } = default!;
 
-        [System.Text.Json.Serialization.JsonPropertyName("total")]
-        public decimal Total { get; set; } = default!;
+        [System.Text.Json.Serialization.JsonPropertyName("revenueTotal")]
+        public decimal RevenueTotal { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("expenseTotal")]
+        public decimal ExpenseTotal { get; set; } = default!;
 
         [System.Text.Json.Serialization.JsonPropertyName("accounts")]
         public int Accounts { get; set; } = default!;

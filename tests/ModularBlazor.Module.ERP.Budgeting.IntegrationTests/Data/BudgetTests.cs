@@ -74,9 +74,9 @@ public sealed class BudgetTests(PostgreSqlDatabase database) : IClassFixture<Pos
             .Handle(new UpdateBudgetCommand("HQ", draft.Id, byAnother.Value.Version, Input("Original", 2027, 5m)), Ct);
         var delete = await new DeleteBudgetHandler(Repo<Budget>(context)).Handle(new DeleteBudgetCommand("HQ", draft.Id), Ct);
 
-        (draft.Year, draft.Name, draft.Status, draft.Currency, draft.Total, draft.Rows.Count).ShouldBe((2027, "Original", "draft", "EGP", 1200m, 1));
+        (draft.Year, draft.Name, draft.Status, draft.Currency, draft.ExpenseTotal, draft.RevenueTotal, draft.Rows.Count).ShouldBe((2027, "Original", "draft", "EGP", 1200m, 0m, 1));
         draft.Rows[0].NameEn.ShouldBe("Travel");
-        draft.MonthTotals.ShouldAllBe(m => m == 100m);
+        draft.ExpenseMonths.ShouldAllBe(m => m == 100m);
         (submitted.Value.Status, submitted.Value.CanBeDecidedByMe).ShouldBe(("submitted", false));
         byTheSame.Status.ShouldBe(ResultStatus.Conflict);
         byTheSame.Errors.Single().ShouldContain("cannot approve");
@@ -93,6 +93,7 @@ public sealed class BudgetTests(PostgreSqlDatabase database) : IClassFixture<Pos
         months[0] = 10.5m; months[11] = 20m;
 
         var made = (await CreateAsync(context, "ann", new BudgetInput(2027, "Original", [new("5110", months), new("4101", Enumerable.Repeat(1m, 12).ToArray())]))).Value;
+        (made.RevenueTotal, made.ExpenseTotal, made.RevenueMonths[3], made.ExpenseMonths[0]).ShouldBe((12m, 30.5m, 1m, 10.5m));
 
         await using var read = database.For("bud2");
         var budget = await read.Budgets.Include(b => b.Lines).SingleAsync(Ct);
@@ -146,7 +147,7 @@ public sealed class BudgetTests(PostgreSqlDatabase database) : IClassFixture<Pos
         noReason.ShouldBeOfType<DomainException>();
         (rejected.Status, rejected.RejectedReason, rejected.DecidedBy).ShouldBe(("rejected", "Too high", "bob"));
         reopened.Status.ShouldBe("draft");
-        (again.Status, again.Total, again.RejectedReason).ShouldBe(("submitted", 960m, null));
+        (again.Status, again.ExpenseTotal, again.RejectedReason).ShouldBe(("submitted", 960m, null));
     }
 
     [Fact]
@@ -192,7 +193,7 @@ public sealed class BudgetTests(PostgreSqlDatabase database) : IClassFixture<Pos
         var taken = await copy.Handle(new CopyBudgetCommand("HQ", approved.Id, 2027, "Revised", 100m), Ct);
         var missing = await copy.Handle(new CopyBudgetCommand("HQ", 99999, 2028, "X", 100m), Ct);
 
-        (revised.Value.Status, revised.Value.CopiedFrom, revised.Value.Total, revised.Value.CreatedBy, revised.Value.Id).ShouldBe(("draft", "2027 Original", 1320m, "carl", revised.Value.Id));
+        (revised.Value.Status, revised.Value.CopiedFrom, revised.Value.ExpenseTotal, revised.Value.CreatedBy, revised.Value.Id).ShouldBe(("draft", "2027 Original", 1320m, "carl", revised.Value.Id));
         revised.Value.Id.ShouldNotBe(approved.Id);
         taken.Status.ShouldBe(ResultStatus.Conflict);
         missing.Status.ShouldBe(ResultStatus.NotFound);
@@ -222,7 +223,7 @@ public sealed class BudgetTests(PostgreSqlDatabase database) : IClassFixture<Pos
         var first = (await CreateAsync(context, "ann")).Value;
         await CreateAsync(context, "ann", Input("Original", 2028));
         await MoveAsync(context, "ann", first, BudgetStep.Submit);
-        var list = new ListBudgetsHandler(Repo<Budget>(context), Companies(context));
+        var list = new ListBudgetsHandler(Repo<Budget>(context), Companies(context), Repo<AccountCopy>(context));
 
         var all = (await list.Handle(new ListBudgetsQuery("HQ", null, null), Ct)).Value;
         var y2027 = (await list.Handle(new ListBudgetsQuery("HQ", 2027, null), Ct)).Value;

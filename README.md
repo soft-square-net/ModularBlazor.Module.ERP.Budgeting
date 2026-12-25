@@ -2,7 +2,7 @@
 
 Budgeting for the ModularBlazor ERP: budgets per account and month, compared with what Finance posted. See `erp-architecture-plan.md`, phase 13 (slices B0 to B5).
 
-**Status: B3 (module version 0.4.0).** B0 is the module itself: its own copies of MasterData's companies (`erp-masterdata.company-changed.v1`) and of Finance's chart of accounts (`erp-finance.account-changed.v1`), one permission, an empty dashboard and the list of accounts a budget may name. B1 adds budgets (below).
+**Status: B3 (module version 0.4.1).** B0 is the module itself: its own copies of MasterData's companies (`erp-masterdata.company-changed.v1`) and of Finance's chart of accounts (`erp-finance.account-changed.v1`), one permission, an empty dashboard and the list of accounts a budget may name. B1 adds budgets (below).
 
 - **API** (`/api/erp-budgeting`): `dashboard/{company}` (header only until B4) and `accounts/{company}?search=&budgetableOnly=` (up to 500 accounts, by code; the removed ones are left out). Needs `erp-budgeting.read`.
 - **Accounts that take a budget:** revenue and expense accounts that are not groups, are active and were not deleted in Finance. Equity, assets and liabilities do not.

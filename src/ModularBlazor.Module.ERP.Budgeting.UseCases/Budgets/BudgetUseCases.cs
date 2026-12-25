@@ -24,11 +24,12 @@ public static class BudgetWords
 /// <param name="Months">Twelve amounts, January first.</param>
 public sealed record BudgetRowDto(string AccountCode, string NameEn, string NameAr, string Type, IReadOnlyList<decimal> Months, decimal Total);
 
-public sealed record BudgetSummaryDto(int Id, string CompanyCode, int Year, string Name, string Status, string Currency, decimal Total, int Accounts, DateTimeOffset CreatedAt);
+public sealed record BudgetSummaryDto(int Id, string CompanyCode, int Year, string Name, string Status, string Currency, decimal RevenueTotal, decimal ExpenseTotal, int Accounts, DateTimeOffset CreatedAt);
 
-/// <summary>A budget with its rows. <c>CanBeDecidedByMe</c> is false for the person who submitted it; <c>MonthTotals</c> are twelve sums over the rows.</summary>
+/// <summary>A budget with its rows. <c>CanBeDecidedByMe</c> is false for the person who submitted it; revenue and expenses are added up apart (never together): twelve month sums and a year total for each.</summary>
 public sealed record BudgetDto(
-    int Id, string CompanyCode, int Year, string Name, string Status, string Currency, decimal Total, IReadOnlyList<BudgetRowDto> Rows, IReadOnlyList<decimal> MonthTotals,
+    int Id, string CompanyCode, int Year, string Name, string Status, string Currency, decimal RevenueTotal, decimal ExpenseTotal, IReadOnlyList<BudgetRowDto> Rows,
+    IReadOnlyList<decimal> RevenueMonths, IReadOnlyList<decimal> ExpenseMonths,
     DateTimeOffset CreatedAt, string? CreatedBy, DateTimeOffset? SubmittedAt, string? SubmittedBy, DateTimeOffset? DecidedAt, string? DecidedBy, string? RejectedReason,
     string? CopiedFrom, bool CanBeDecidedByMe, int Version)
 {
@@ -39,8 +40,10 @@ public sealed record BudgetDto(
             accounts.TryGetValue(r.AccountCode, out var a);
             return new BudgetRowDto(r.AccountCode, a?.NameEn ?? r.AccountCode, a?.NameAr ?? r.AccountCode, a?.Type ?? "", r.Months, r.Months.Sum());
         }).ToList();
-        var totals = Enumerable.Range(0, Budget.Months).Select(m => rows.Sum(r => r.Months[m])).ToArray();
-        return new BudgetDto(b.Id, b.CompanyCode, b.Year, b.Name, BudgetWords.Name(b.Status), b.Currency, b.Total, rows, totals, b.CreatedAt, b.CreatedBy, b.SubmittedAt, b.SubmittedBy,
+        decimal[] Months(string type) => [.. Enumerable.Range(0, Budget.Months).Select(m => rows.Where(r => r.Type == type).Sum(r => r.Months[m]))];
+        var revenue = Months("Revenue");
+        var expense = Months("Expense");
+        return new BudgetDto(b.Id, b.CompanyCode, b.Year, b.Name, BudgetWords.Name(b.Status), b.Currency, revenue.Sum(), expense.Sum(), rows, revenue, expense, b.CreatedAt, b.CreatedBy, b.SubmittedAt, b.SubmittedBy,
             b.DecidedAt, b.DecidedBy, b.RejectedReason, b.CopiedFrom, b.Status == BudgetStatus.Submitted && (me is null || me != b.SubmittedBy), b.Version);
     }
 }
@@ -63,15 +66,17 @@ internal sealed class BudgetReader(IReadRepository<AccountCopy> accounts, IAcces
 
 public sealed record ListBudgetsQuery(string Company, int? Year, string? Status) : IQuery<Result<IReadOnlyList<BudgetSummaryDto>>>;
 
-public sealed class ListBudgetsHandler(IReadRepository<Budget> budgets, CompanyDirectory companies) : IQueryHandler<ListBudgetsQuery, Result<IReadOnlyList<BudgetSummaryDto>>>
+public sealed class ListBudgetsHandler(IReadRepository<Budget> budgets, CompanyDirectory companies, IReadRepository<AccountCopy> accounts) : IQueryHandler<ListBudgetsQuery, Result<IReadOnlyList<BudgetSummaryDto>>>
 {
     public async ValueTask<Result<IReadOnlyList<BudgetSummaryDto>>> Handle(ListBudgetsQuery query, CancellationToken ct)
     {
         var company = await companies.FindAsync(query.Company, ct);
         if (!company.IsSuccess) return company.As<CompanyCopy, IReadOnlyList<BudgetSummaryDto>>();
         var found = await budgets.ListAsync(new BudgetsOfCompanySpec(company.Value.Code, query.Year, BudgetWords.StatusFilter(query.Status)), ct);
+        var types = (await accounts.ListAsync(new AccountCopiesSpec(company.Value.Code, null, false, 20_000), ct)).ToDictionary(a => a.Code, a => a.Type);
+        decimal Sum(Budget b, string type) => b.Lines.Where(l => types.GetValueOrDefault(l.AccountCode) == type).Sum(l => l.Amount);
         return Result<IReadOnlyList<BudgetSummaryDto>>.Success([.. found.Select(b => new BudgetSummaryDto(b.Id, b.CompanyCode, b.Year, b.Name, BudgetWords.Name(b.Status), b.Currency,
-            b.Total, b.Lines.Select(l => l.AccountCode).Distinct().Count(), b.CreatedAt))]);
+            Sum(b, "Revenue"), Sum(b, "Expense"), b.Lines.Select(l => l.AccountCode).Distinct().Count(), b.CreatedAt))]);
     }
 }
 

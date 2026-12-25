@@ -828,9 +828,11 @@
           "name",
           "status",
           "currency",
-          "total",
+          "revenueTotal",
+          "expenseTotal",
           "rows",
-          "monthTotals",
+          "revenueMonths",
+          "expenseMonths",
           "createdAt",
           "createdBy",
           "submittedAt",
@@ -864,7 +866,11 @@
           "currency": {
             "type": "string"
           },
-          "total": {
+          "revenueTotal": {
+            "type": "number",
+            "format": "double"
+          },
+          "expenseTotal": {
             "type": "number",
             "format": "double"
           },
@@ -874,7 +880,14 @@
               "$ref": "#/components/schemas/BudgetRowDto"
             }
           },
-          "monthTotals": {
+          "revenueMonths": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "expenseMonths": {
             "type": "array",
             "items": {
               "type": "number",
@@ -1052,7 +1065,8 @@
           "name",
           "status",
           "currency",
-          "total",
+          "revenueTotal",
+          "expenseTotal",
           "accounts",
           "createdAt"
         ],
@@ -1078,7 +1092,11 @@
           "currency": {
             "type": "string"
           },
-          "total": {
+          "revenueTotal": {
+            "type": "number",
+            "format": "double"
+          },
+          "expenseTotal": {
             "type": "number",
             "format": "double"
           },
