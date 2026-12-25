@@ -2,6 +2,7 @@ using ModularBlazor.Module.ERP.Budgeting.Core.AccountAggregate;
 using ModularBlazor.Module.ERP.Budgeting.Core.BudgetAggregate;
 using ModularBlazor.Module.ERP.Budgeting.Core.CompanyAggregate;
 using ModularBlazor.Module.ERP.Budgeting.UseCases.Companies;
+using soft.square.net.WebApi.Contracts.Messaging;
 
 namespace ModularBlazor.Module.ERP.Budgeting.UseCases.Budgets;
 
@@ -144,10 +145,17 @@ public sealed class UpdateBudgetHandler(IRepository<Budget> budgets, IReadReposi
 
 public enum BudgetStep { Submit, Approve, Reject, Reopen }
 
+/// <summary>
+/// <c>erp-budgeting.status-changed.v1</c>: a budget after a move. <c>Version</c> is the budget's own, so a later send replaces an earlier one. The plan is twelve amounts for revenue
+/// and twelve for expense (January first), never an account or a line.
+/// </summary>
+public sealed record BudgetStatusChanged(
+    string CompanyCode, int BudgetId, int Year, string Name, string Status, string Currency, int Version, IReadOnlyList<decimal> RevenueMonths, IReadOnlyList<decimal> ExpenseMonths);
+
 public sealed record MoveBudgetCommand(string Company, int Id, int Version, BudgetStep Step, string? Reason = null) : ICommand<Result<BudgetDto>>;
 
 /// <summary>Submit, approve, reject or reopen a budget. The person who submitted a budget cannot approve or reject it.</summary>
-public sealed class MoveBudgetHandler(IRepository<Budget> budgets, IReadRepository<AccountCopy> accounts, IAccessScopes access, TimeProvider clock) : ICommandHandler<MoveBudgetCommand, Result<BudgetDto>>
+public sealed class MoveBudgetHandler(IRepository<Budget> budgets, IReadRepository<AccountCopy> accounts, IAccessScopes access, TimeProvider clock, IIntegrationEvents events) : ICommandHandler<MoveBudgetCommand, Result<BudgetDto>>
 {
     public async ValueTask<Result<BudgetDto>> Handle(MoveBudgetCommand command, CancellationToken ct)
     {
@@ -173,8 +181,12 @@ public sealed class MoveBudgetHandler(IRepository<Budget> budgets, IReadReposito
             // A move the budget's state does not allow, or the same person deciding, conflicts with how things stand; a bad value (no reason, no amounts) stays a bad request.
             return Result<BudgetDto>.Conflict(ex.Message);
         }
+        var dto = BudgetDto.Of(budget, chart, access.UserId);
+        events.Publish(BudgetingEvents.StatusChanged,
+            new BudgetStatusChanged(budget.CompanyCode, budget.Id, budget.Year, budget.Name, dto.Status, budget.Currency, budget.Version, dto.RevenueMonths, dto.ExpenseMonths),
+            $"budget-status:{budget.CompanyCode}:{budget.Id}:{budget.Version}");
         await budgets.UpdateAsync(budget, ct);
-        return BudgetDto.Of(budget, chart, access.UserId);
+        return dto;
     }
 }
 

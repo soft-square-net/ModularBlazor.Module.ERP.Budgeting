@@ -24,6 +24,8 @@ public static class BudgetEndpoints
         group.MapGet("/{company}", ListAsync).RequirePermission(BudgetingPermissions.BudgetsRead).WithName("Budgeting_ListBudgets");
         group.MapGet("/{company}/{id:int}", GetAsync).RequirePermission(BudgetingPermissions.BudgetsRead).WithName("Budgeting_GetBudget");
         group.MapGet("/{company}/{id:int}/actual", CompareAsync).RequirePermission(BudgetingPermissions.BudgetsRead).WithName("Budgeting_CompareBudget");
+        group.MapGet("/{company}/{id:int}/export", ExportAsync).RequirePermission(BudgetingPermissions.Export).WithName("Budgeting_ExportBudget");
+        group.MapGet("/{company}/{id:int}/actual/export", ExportComparisonAsync).RequirePermission(BudgetingPermissions.Export).WithName("Budgeting_ExportComparison");
         group.MapPost("/{company}", CreateAsync).RequirePermission(BudgetingPermissions.BudgetsWrite).WithName("Budgeting_CreateBudget");
         group.MapPut("/{company}/{id:int}", UpdateAsync).RequirePermission(BudgetingPermissions.BudgetsWrite).WithName("Budgeting_UpdateBudget");
         group.MapDelete("/{company}/{id:int}", DeleteAsync).RequirePermission(BudgetingPermissions.BudgetsWrite).WithName("Budgeting_DeleteBudget");
@@ -40,6 +42,12 @@ public static class BudgetEndpoints
 
     private static async Task<Results<Ok<BudgetDto>, ProblemHttpResult>> GetAsync(string company, int id, ISender sender, CancellationToken ct) =>
         (await sender.Send(new GetBudgetQuery(company, id), ct)).ToOkResult();
+
+    private static async Task<Results<Ok<ExportDto>, ProblemHttpResult>> ExportAsync(string company, int id, ISender sender, CancellationToken ct, bool arabic = false) =>
+        (await sender.Send(new ExportBudgetQuery(company, id, arabic), ct)).ToOkResult();
+
+    private static async Task<Results<Ok<ExportDto>, ProblemHttpResult>> ExportComparisonAsync(string company, int id, int? through, ISender sender, CancellationToken ct, bool arabic = false) =>
+        (await sender.Send(new ExportComparisonQuery(company, id, through, arabic), ct)).ToOkResult();
 
     private static async Task<Results<Ok<ComparisonDto>, ProblemHttpResult>> CompareAsync(string company, int id, int? through, ISender sender, CancellationToken ct) =>
         (await sender.Send(new CompareBudgetQuery(company, id, through), ct)).ToOkResult();

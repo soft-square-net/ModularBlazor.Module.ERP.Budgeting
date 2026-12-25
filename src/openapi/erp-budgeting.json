@@ -3,7 +3,7 @@
   "info": {
     "title": "Budgeting",
     "description": "ERP budgeting: budgets per account and month, compared with what Finance posted. B0: the module, with company and account copies.",
-    "version": "0.4.0"
+    "version": "0.4.1"
   },
   "servers": [
     {
@@ -287,6 +287,110 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ComparisonDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-budgeting/budgets/{company}/{id}/export": {
+      "get": {
+        "tags": [
+          "Budgeting"
+        ],
+        "operationId": "Budgeting_ExportBudget",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "arabic",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-budgeting/budgets/{company}/{id}/actual/export": {
+      "get": {
+        "tags": [
+          "Budgeting"
+        ],
+        "operationId": "Budgeting_ExportComparison",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "through",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "arabic",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportDto"
                 }
               }
             }
@@ -1371,6 +1475,22 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "ExportDto": {
+        "required": [
+          "fileName",
+          "content"
+        ],
+        "type": "object",
+        "properties": {
+          "fileName": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string",
+            "format": "byte"
           }
         }
       },

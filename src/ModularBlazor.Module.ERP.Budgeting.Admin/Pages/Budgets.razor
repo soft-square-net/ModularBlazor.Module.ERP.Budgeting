@@ -119,6 +119,7 @@
         }
         <button type="button" id="rp-compare" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => CompareAsync(null)" disabled="@Busy">@L["Compare with actual"]</button>
         <button type="button" id="rp-copy" class="mud-button-root mud-button-text mud-button-primary mud-button-medium" @onclick="StartCopy" disabled="@Busy">@L["Copy to a new budget"]</button>
+        <ExportButton About="@($"budget-{budget.Id}-{budget.Version}")" Export="@((client, arabic) => client.ExportBudgetAsync(_company, budget.Id, arabic))" />
       </div>
       @if (_comparison is { } cmp)
       {
@@ -129,6 +130,7 @@
                 @for (var m = 1; m <= 12; m++) { <option value="@m" selected="@(m == cmp.Through)">@MonthName(m)</option> }
               </select>
             </label>
+            <ExportButton About="@($"comparison-{cmp.BudgetId}-{cmp.Through}")" Export="@((client, arabic) => client.ExportComparisonAsync(_company, cmp.BudgetId, cmp.Through, arabic))" />
             <span class="rp-muted">@L["Warning at {0}% and over {1}% of the budget so far, for expenses.", cmp.WarningPercent.ToString("0.##", CultureInfo.InvariantCulture), cmp.OverPercent.ToString("0.##", CultureInfo.InvariantCulture)]</span>
           </div>
           <div class="rp-scroll">

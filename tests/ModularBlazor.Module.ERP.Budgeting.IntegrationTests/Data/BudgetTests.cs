@@ -1,5 +1,6 @@
 using Ardalis.Result;
 using Microsoft.EntityFrameworkCore;
+using soft.square.net.WebApi.Contracts.Messaging;
 using soft.square.net.WebApi.Contracts.Security;
 using soft.square.net.WebApi.Data;
 using ModularBlazor.Module.ERP.Budgeting.Core.AccountAggregate;
@@ -58,8 +59,21 @@ public sealed class BudgetTests(PostgreSqlDatabase database) : IClassFixture<Pos
     private static async Task<Result<BudgetDto>> CreateAsync(BudgetingDbContext c, string user, BudgetInput? input = null) =>
         await new CreateBudgetHandler(Repo<Budget>(c), Repo<AccountCopy>(c), Companies(c), new Access(user), new Clock()).Handle(new CreateBudgetCommand("hq", input ?? Input()), Ct);
 
-    private static async Task<Result<BudgetDto>> MoveAsync(BudgetingDbContext c, string user, BudgetDto budget, BudgetStep step, string? reason = null) =>
-        await new MoveBudgetHandler(Repo<Budget>(c), Repo<AccountCopy>(c), new Access(user), new Clock()).Handle(new MoveBudgetCommand("HQ", budget.Id, budget.Version, step, reason), Ct);
+    private sealed class RecordingEvents : IIntegrationEvents
+    {
+        public List<(string Type, object Data, string Subject)> Published { get; } = [];
+
+        public IntegrationEnvelope Publish(string type, object data, string subject, string? unitPath = null, string? orgId = null)
+        {
+            Published.Add((type, data, subject));
+            return null!;
+        }
+    }
+
+    private readonly RecordingEvents Events = new();
+
+    private async Task<Result<BudgetDto>> MoveAsync(BudgetingDbContext c, string user, BudgetDto budget, BudgetStep step, string? reason = null) =>
+        await new MoveBudgetHandler(Repo<Budget>(c), Repo<AccountCopy>(c), new Access(user), new Clock(), Events).Handle(new MoveBudgetCommand("HQ", budget.Id, budget.Version, step, reason), Ct);
 
     [Fact]
     public async Task ABudgetIsWrittenSubmittedApprovedByASecondPersonAndLocked()
@@ -83,6 +97,24 @@ public sealed class BudgetTests(PostgreSqlDatabase database) : IClassFixture<Pos
         (byAnother.Value.Status, byAnother.Value.DecidedBy).ShouldBe(("approved", "bob"));
         edit.Status.ShouldBe(ResultStatus.Conflict);
         delete.Status.ShouldBe(ResultStatus.Conflict);
+    }
+
+    [Fact]
+    public async Task EveryMoveSendsTheStatusAndThePlanApartByTypeAndARefusedMoveSendsNothing()
+    {
+        await using var context = await SeededAsync(database, "bud2e");
+        var made = (await CreateAsync(context, "ann", new BudgetInput(2027, "Original", [new("5110", Enumerable.Repeat(10m, 12).ToArray()), new("4101", Enumerable.Repeat(100m, 12).ToArray())]))).Value;
+
+        var submitted = await MoveAsync(context, "ann", made, BudgetStep.Submit);
+        await MoveAsync(context, "ann", submitted.Value, BudgetStep.Approve); // refused: the same person
+        var approved = await MoveAsync(context, "bob", submitted.Value, BudgetStep.Approve);
+
+        Events.Published.Select(e => e.Type).ShouldBe(["erp-budgeting.status-changed.v1", "erp-budgeting.status-changed.v1"]);
+        var sent = (BudgetStatusChanged)Events.Published[^1].Data;
+        (sent.CompanyCode, sent.BudgetId, sent.Year, sent.Name, sent.Status, sent.Currency, sent.Version).ShouldBe(("HQ", made.Id, 2027, "Original", "approved", "EGP", approved.Value.Version));
+        sent.RevenueMonths.ShouldAllBe(m => m == 100m);
+        sent.ExpenseMonths.ShouldAllBe(m => m == 10m);
+        ((BudgetStatusChanged)Events.Published[0].Data).Version.ShouldBeLessThan(sent.Version);
     }
 
     [Fact]

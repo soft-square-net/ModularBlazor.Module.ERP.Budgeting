@@ -75,6 +75,8 @@ public sealed class FakeApi : HttpMessageHandler
                 { "type": "Revenue", "budgetSoFar": 3000, "actualSoFar": 890, "difference": -2110, "percentUsed": 29.7, "budgetYear": 12000, "actualYear": 890 },
                 { "type": "Expense", "budgetSoFar": 330, "actualSoFar": 338, "difference": 8, "percentUsed": 102.4, "budgetYear": 1320, "actualYear": 338 } ] }
             """,
+        ["/api/erp-budgeting/budgets/HQ/7/export"] = """{ "fileName": "budget-HQ-2027-7.xlsx", "content": "AQID" }""",
+        ["/api/erp-budgeting/budgets/HQ/7/actual/export"] = """{ "fileName": "budget-vs-actual-HQ-2027-7-m03.xlsx", "content": "AQID" }""",
         ["PUT /api/erp-budgeting/budgets/HQ/7"] = Budget("draft"),
         ["POST /api/erp-budgeting/budgets/HQ/7/submit"] = Budget("submitted"),
         ["POST /api/erp-budgeting/budgets/HQ/7/import"] = Budget("draft"),

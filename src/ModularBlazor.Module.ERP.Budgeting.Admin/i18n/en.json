@@ -69,5 +69,7 @@
   "Nothing budgeted or posted yet.": "Nothing budgeted or posted yet.",
   "Over budget": "Over budget",
   "Near the limit": "Near the limit",
-  "Within budget": "Within budget"
+  "Within budget": "Within budget",
+  "Export to Excel": "Export to Excel",
+  "Download {0}": "Download {0}"
 }

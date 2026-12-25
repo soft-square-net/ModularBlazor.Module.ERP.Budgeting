@@ -172,4 +172,30 @@ public sealed class BudgetsPageTests : BudgetingTestContext
 
         page.WaitForAssertion(() => Api.Requests.ShouldContain("GET /api/erp-budgeting/budgets/HQ/7/actual?through=5"));
     }
+
+    [Fact]
+    public void ExportingTheBudgetOffersTheFileAsADownloadLink()
+    {
+        var page = Render();
+        OpenBudget(page);
+
+        page.Find("#rp-budget-card .rp-export-button").Click();
+
+        page.WaitForAssertion(() => page.Find("#rp-budget-card a.rp-download").GetAttribute("download").ShouldBe("budget-HQ-2027-7.xlsx"));
+        page.Find("#rp-budget-card a.rp-download").GetAttribute("href").ShouldEndWith("base64,AQID");
+    }
+
+    [Fact]
+    public void ExportingTheComparisonAsksForThePickedMonth()
+    {
+        var page = Render();
+        OpenBudget(page);
+        page.Find("#rp-compare").Click();
+        page.WaitForAssertion(() => page.Find("#rp-comparison"));
+
+        page.Find("#rp-comparison .rp-export-button").Click();
+
+        page.WaitForAssertion(() => page.Find("#rp-comparison a.rp-download").GetAttribute("download").ShouldBe("budget-vs-actual-HQ-2027-7-m03.xlsx"));
+        Api.Requests.ShouldContain(r => r.StartsWith("GET /api/erp-budgeting/budgets/HQ/7/actual/export"));
+    }
 }

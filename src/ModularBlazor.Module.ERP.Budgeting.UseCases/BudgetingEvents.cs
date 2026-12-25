@@ -1,6 +1,6 @@
 namespace ModularBlazor.Module.ERP.Budgeting.UseCases;
 
-/// <summary>The events this module reads. It publishes none yet (B4 adds the status event for Reporting).</summary>
+/// <summary>The events this module reads, and the one it publishes: <see cref="StatusChanged"/>.</summary>
 public static class BudgetingEvents
 {
     /// <summary>MasterData's companies, to keep this module's copies.</summary>
@@ -11,6 +11,9 @@ public static class BudgetingEvents
 
     /// <summary>Finance's posted entries, to keep the actuals by account and month.</summary>
     public const string JournalPosted = "erp-finance.journal-posted.v1";
+
+    /// <summary>Published when a budget is submitted, approved, rejected or reopened: its status and the plan per month, revenue and expense apart (for Reporting's tile). Never a line.</summary>
+    public const string StatusChanged = "erp-budgeting.status-changed.v1";
 
     /// <summary>The patterns this module handles (the manifest's <c>Subscriptions</c>).</summary>
     public static IReadOnlyList<string> Subscriptions { get; } = [CompanyChanged, AccountChanged, JournalPosted];

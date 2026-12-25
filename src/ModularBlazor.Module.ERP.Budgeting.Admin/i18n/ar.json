@@ -69,5 +69,7 @@
   "Nothing budgeted or posted yet.": "لا توجد مبالغ موازنة أو قيود بعد.",
   "Over budget": "تجاوز الموازنة",
   "Near the limit": "قريب من الحد",
-  "Within budget": "ضمن الموازنة"
+  "Within budget": "ضمن الموازنة",
+  "Export to Excel": "تصدير إلى Excel",
+  "Download {0}": "تنزيل {0}"
 }
