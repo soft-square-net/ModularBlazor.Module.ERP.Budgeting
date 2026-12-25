@@ -118,6 +118,27 @@ public sealed class BudgetTests(PostgreSqlDatabase database) : IClassFixture<Pos
     }
 
     [Fact]
+    public async Task AReplaySendsEveryBudgetAgainAtItsOwnVersionAndChangesNothing()
+    {
+        await using var context = await SeededAsync(database, "bud2r");
+        var first = (await CreateAsync(context, "ann")).Value;
+        var submitted = await MoveAsync(context, "ann", first, BudgetStep.Submit);
+        var approved = (await MoveAsync(context, "bob", submitted.Value, BudgetStep.Approve)).Value;
+        var second = (await CreateAsync(context, "ann", Input("Revised", 2027))).Value;
+        Events.Published.Clear();
+
+        var replayed = await new ReplayHandler(Repo<Budget>(context), Repo<AccountCopy>(context), Companies(context), new Access("ann"), Events).Handle(new ReplayCommand("hq"), Ct);
+
+        replayed.Value.Sent.Select(s => (s.Event, s.Count)).ShouldBe([("erp-budgeting.status-changed.v1", 2)]);
+        var sent = Events.Published.Select(e => (BudgetStatusChanged)e.Data).OrderBy(e => e.BudgetId).ToList();
+        sent.Select(e => (e.BudgetId, e.Status, e.Version)).ShouldBe([(first.Id, "approved", approved.Version), (second.Id, "draft", second.Version)]);
+        sent[0].ExpenseMonths.ShouldAllBe(m => m == 100m);
+        Events.Published.Select(e => e.Subject).ShouldContain($"budget-status:HQ:{first.Id}:{approved.Version}");
+        await using var read = database.For("bud2r");
+        (await read.Budgets.OrderBy(b => b.Id).Select(b => b.Version).ToListAsync(Ct)).ShouldBe([approved.Version, second.Version]);
+    }
+
+    [Fact]
     public async Task TheLinesAreKeptAndReadBackAsRows()
     {
         await using var context = await SeededAsync(database, "bud2");

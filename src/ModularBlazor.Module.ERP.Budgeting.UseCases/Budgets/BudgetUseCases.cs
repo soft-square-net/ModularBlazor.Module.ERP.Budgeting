@@ -145,6 +145,15 @@ public sealed class UpdateBudgetHandler(IRepository<Budget> budgets, IReadReposi
 
 public enum BudgetStep { Submit, Approve, Reject, Reopen }
 
+internal static class StatusEvents
+{
+    /// <summary>Publishes the budget as it is now, at its own version (a move and a replay build it the same way). The platform saves it with the budget or the replay's save.</summary>
+    public static void Publish(IIntegrationEvents events, Budget budget, BudgetDto dto) =>
+        events.Publish(BudgetingEvents.StatusChanged,
+            new BudgetStatusChanged(budget.CompanyCode, budget.Id, budget.Year, budget.Name, dto.Status, budget.Currency, budget.Version, dto.RevenueMonths, dto.ExpenseMonths),
+            $"budget-status:{budget.CompanyCode}:{budget.Id}:{budget.Version}");
+}
+
 /// <summary>
 /// <c>erp-budgeting.status-changed.v1</c>: a budget after a move. <c>Version</c> is the budget's own, so a later send replaces an earlier one. The plan is twelve amounts for revenue
 /// and twelve for expense (January first), never an account or a line.
@@ -182,9 +191,7 @@ public sealed class MoveBudgetHandler(IRepository<Budget> budgets, IReadReposito
             return Result<BudgetDto>.Conflict(ex.Message);
         }
         var dto = BudgetDto.Of(budget, chart, access.UserId);
-        events.Publish(BudgetingEvents.StatusChanged,
-            new BudgetStatusChanged(budget.CompanyCode, budget.Id, budget.Year, budget.Name, dto.Status, budget.Currency, budget.Version, dto.RevenueMonths, dto.ExpenseMonths),
-            $"budget-status:{budget.CompanyCode}:{budget.Id}:{budget.Version}");
+        StatusEvents.Publish(events, budget, dto);
         await budgets.UpdateAsync(budget, ct);
         return dto;
     }

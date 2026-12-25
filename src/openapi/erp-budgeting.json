@@ -3,7 +3,7 @@
   "info": {
     "title": "Budgeting",
     "description": "ERP budgeting: budgets per account and month, compared with what Finance posted. B0: the module, with company and account copies.",
-    "version": "0.4.1"
+    "version": "0.6.0"
   },
   "servers": [
     {
@@ -391,6 +391,36 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ExportDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-budgeting/budgets/{company}/replay": {
+      "post": {
+        "tags": [
+          "Budgeting"
+        ],
+        "operationId": "Budgeting_Replay",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplayDto"
                 }
               }
             }
@@ -1540,6 +1570,40 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "ReplayCount": {
+        "required": [
+          "event",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "event": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ReplayDto": {
+        "required": [
+          "company",
+          "sent"
+        ],
+        "type": "object",
+        "properties": {
+          "company": {
+            "type": "string"
+          },
+          "sent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReplayCount"
+            }
           }
         }
       },

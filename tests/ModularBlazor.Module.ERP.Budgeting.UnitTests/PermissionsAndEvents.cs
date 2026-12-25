@@ -7,7 +7,7 @@ public sealed class PermissionsAndEvents
     [Fact]
     public void ThePermissionsAreUnderThePrefixAndApprovalIsApartFromWriting()
     {
-        BudgetingPermissions.All.Select(p => p.Name).ShouldBe(["erp-budgeting.read", "erp-budgeting.budgets.read", "erp-budgeting.budgets.write", "erp-budgeting.budgets.approve", "erp-budgeting.export"]);
+        BudgetingPermissions.All.Select(p => p.Name).ShouldBe(["erp-budgeting.read", "erp-budgeting.budgets.read", "erp-budgeting.budgets.write", "erp-budgeting.budgets.approve", "erp-budgeting.export", "erp-budgeting.replay"]);
         BudgetingPermissions.All.ShouldAllBe(p => p.Name.StartsWith("erp-budgeting."));
     }
 

@@ -26,6 +26,7 @@ public static class BudgetEndpoints
         group.MapGet("/{company}/{id:int}/actual", CompareAsync).RequirePermission(BudgetingPermissions.BudgetsRead).WithName("Budgeting_CompareBudget");
         group.MapGet("/{company}/{id:int}/export", ExportAsync).RequirePermission(BudgetingPermissions.Export).WithName("Budgeting_ExportBudget");
         group.MapGet("/{company}/{id:int}/actual/export", ExportComparisonAsync).RequirePermission(BudgetingPermissions.Export).WithName("Budgeting_ExportComparison");
+        group.MapPost("/{company}/replay", ReplayAsync).RequirePermission(BudgetingPermissions.Replay).WithName("Budgeting_Replay");
         group.MapPost("/{company}", CreateAsync).RequirePermission(BudgetingPermissions.BudgetsWrite).WithName("Budgeting_CreateBudget");
         group.MapPut("/{company}/{id:int}", UpdateAsync).RequirePermission(BudgetingPermissions.BudgetsWrite).WithName("Budgeting_UpdateBudget");
         group.MapDelete("/{company}/{id:int}", DeleteAsync).RequirePermission(BudgetingPermissions.BudgetsWrite).WithName("Budgeting_DeleteBudget");
@@ -42,6 +43,9 @@ public static class BudgetEndpoints
 
     private static async Task<Results<Ok<BudgetDto>, ProblemHttpResult>> GetAsync(string company, int id, ISender sender, CancellationToken ct) =>
         (await sender.Send(new GetBudgetQuery(company, id), ct)).ToOkResult();
+
+    private static async Task<Results<Ok<ReplayDto>, ProblemHttpResult>> ReplayAsync(string company, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new ReplayCommand(company), ct)).ToOkResult();
 
     private static async Task<Results<Ok<ExportDto>, ProblemHttpResult>> ExportAsync(string company, int id, ISender sender, CancellationToken ct, bool arabic = false) =>
         (await sender.Send(new ExportBudgetQuery(company, id, arabic), ct)).ToOkResult();
